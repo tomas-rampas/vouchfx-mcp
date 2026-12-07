@@ -144,7 +144,7 @@
        there is one patch of headroom: an SDK release whose floor rises above 10.0.15 is the
        signal to move this line. Advancing the SDK is otherwise not a reason to move it. -->
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
   </ItemGroup>
 
@@ -176,7 +176,7 @@
            assertions are unaffected (verified by packing and unzipping after this reference landed —
            US-S6-07's release gate does not discover this). -->
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
   </ItemGroup>
 
   <!-- System.Diagnostics.DiagnosticSource 10.0.15 — exact-pinned, no wildcard, and PROMOTED FROM
@@ -296,7 +296,7 @@
        filtering is what makes the version divergence tolerable, and it is pinned by the suppression
        tests; a further bump means re-checking them, not just the build. -->
   <ItemGroup>
-    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.1" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
