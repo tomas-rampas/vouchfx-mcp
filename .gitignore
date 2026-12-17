@@ -81,5 +81,9 @@ desktop.ini
 /specs/
 
 # Everything under .claude/ stays local (the harness's agent worktrees, personal
-# settings, scratch); nothing under it is tracked.
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+.claude/hooks/*
+!.claude/hooks/session-start.sh
+.serena/
