@@ -112,10 +112,14 @@ updates:
       # that project's restore graph). Only the major bump is held: patch and minor updates below
       # 11.0 still arrive through the weekly group, which is how .NET 10 servicing fixes
       # reach these packages. There is deliberately no `versions:` range. Dependabot security
-      # updates are not enabled for this repository (checked 2026-11-22); Dependabot alerts and
-      # NuGetAudit (which fails restore) are what flag an advisory. If security updates are ever
-      # enabled, whether a security job honours an `update-types` ignore is not settled (the NuGet
-      # updater applies it to every job), so a fix published only on 11.x could be held.
+      # updates are not enabled for this repository (checked 2026-11-22; not re-checked since).
+      # If they are ever enabled, whether an `update-types` ignore also blocks a NuGet security
+      # update pull request is unconfirmed: assume it may, so a fix published only on 11.x could
+      # be held. The route for a held package is a manual look at the repository's Dependabot
+      # alerts (an update that could not be produced shows there as an error, not as a pull
+      # request); no scheduled workflow performs that check. The backstop that does not depend
+      # on Dependabot is NuGetAudit with NuGetAuditMode=all (Directory.Build.props), which fails
+      # restore in CI when a new advisory lands on a direct or transitive package.
       # The two Microsoft.Extensions packages are named one by one, not by wildcard, so that a
       # Microsoft.Extensions.* package on another version line is not held by accident; add a
       # release-train package here when it becomes a direct reference.
