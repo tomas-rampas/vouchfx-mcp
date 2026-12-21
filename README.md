@@ -22,8 +22,9 @@ installed tool. MCP releases from 1.4.0 (versioned to match the engine release t
 itself a `net10.0` build, so it needs the .NET 10 runtime and the ASP.NET Core 10 shared framework,
 and no `--allow-roll-forward` (see the [installation guide](docs/install.md)).
 
-To see which MCP release pins a given Core release, check the
-[version compatibility table](https://vouchfx.io/compatibility/).
+For each Core release it covers, the
+[version compatibility table](https://vouchfx.io/compatibility/) shows which MCP release, if
+any, pins it.
 
 ## Status
 
