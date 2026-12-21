@@ -44,6 +44,9 @@ engine release it pins (CLI 1.4.0). It needs the .NET 10 runtime plus the ASP.NE
 framework. MCP 1.1.0 with CLI 1.2.0 remains the last pair for the older .NET 8 runtime; no release
 between 1.1.0 and 1.4.0 was published. Choose the pair that matches your runtime.
 
+The [version compatibility table](https://vouchfx.io/compatibility/) shows which MCP release,
+if any, pins each Core release it covers.
+
 ### Published package: MCP 1.4.0 with CLI 1.4.0
 
 [`Vouchfx.Mcp` 1.4.0](https://www.nuget.org/packages/Vouchfx.Mcp/1.4.0) is the newest release on
