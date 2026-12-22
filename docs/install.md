@@ -6,10 +6,15 @@
   targets `net10.0`, so the tool needs the .NET 10 runtime (and the ASP.NET Core 10 shared framework,
   below); .NET 8 and 9 are not supported. MCP 1.4.0 is the first published release built for
   .NET 10; earlier published releases (1.1.0 and before) keep their original .NET 8
-  requirement, as the installations below describe. Keep the
-  .NET 10 runtime patched: the tool uses the installed shared framework's copies of
-  `System.Text.Json` and the hosting libraries rather than app-local ones, so runtime security
-  updates apply to it directly.
+  requirement, as the installations below describe. Keep both the
+  .NET 10 runtime and this tool up to date. The runtime and ASP.NET Core, including the HTTP
+  server, are patched through .NET runtime updates. MCP 1.4.0 uses the installed shared framework's
+  copies of `System.Text.Json` and the hosting libraries, so runtime security updates apply to
+  those directly. Current source, which the next release is built from, ships its own 11.0.x copies of
+  these and related libraries inside the tool (`System.Text.Json`, `System.Text.Encodings.Web`,
+  `System.IO.Pipelines`, `System.Diagnostics.DiagnosticSource`, `System.Text.Encoding.CodePages`,
+  `Microsoft.Extensions.*` and others): on .NET 10 a runtime update does not patch those, only a
+  newer release of this tool does.
 - The **matching ASP.NET Core 10 shared runtime**. This applies to *every* user, not just those enabling the
   HTTP transport: the built application declares a framework reference to `Microsoft.AspNetCore.App`,
   so the runtime must be present for the process to start at all. **A documented install already

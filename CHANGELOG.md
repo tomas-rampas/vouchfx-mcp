@@ -19,9 +19,24 @@ Public availability requires a published GitHub Release and the package's availa
   `Microsoft.Extensions.FileSystemGlobbing`, `System.Diagnostics.DiagnosticSource` and
   `System.Text.Encoding.CodePages` to 10.0.15 (from 10.0.14), `JsonSchema.Net` to 9.7.0 (from 9.6.0),
   and the test-only `coverlet.collector` and `Microsoft.NET.Test.Sdk`. `JsonSchema.Net` 9.7.0 brings
-  `JsonPointer.Net` 7.1.0 and `Json.More.Net` 3.1.0 (from 7.0.4 and 3.0.1). The 11.0.0 releases of the
-  four .NET packages are not taken: on `net10.0` they would add 33 assemblies to the tool, so
-  Dependabot now skips their major updates.
+  `JsonPointer.Net` 7.1.0 and `Json.More.Net` 3.1.0 (from 7.0.4 and 3.0.1).
+- Update the MCP SDK, and move the four .NET release-train packages to 11.0.1 with it:
+  `ModelContextProtocol` and `ModelContextProtocol.AspNetCore` to 2.5.0 (from 2.4.0);
+  `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.FileSystemGlobbing`,
+  `System.Diagnostics.DiagnosticSource` and `System.Text.Encoding.CodePages` to 11.0.1 (from
+  10.0.15); `JsonSchema.Net` to 9.7.3 (from 9.7.0); and the test-only `Microsoft.NET.Test.Sdk` to
+  18.13.0 (from 18.12.0) and `xunit.runner.visualstudio` to 4.0.2 (from 4.0.1). SDK 2.5.0 requires
+  the 11.0.1 packages on `net10.0`, so the four packages now share one version and move together
+  with the SDK, and Dependabot no longer skips their major updates. The tool now ships the 11.0.x
+  libraries beside the application: its `deps.json` lists 44 libraries (10 before), the tool
+  directory holds 48 DLL files (10 before), and the package grows from about 2.1 MB to about
+  4.4 MB. `JsonSchema.Net` 9.7.3 brings `JsonPointer.Net` 7.1.1 and `Json.More.Net` 3.1.1 (from
+  7.1.0 and 3.1.0). The runtime requirement is unchanged: the .NET 10 runtime and the ASP.NET
+  Core 10 shared framework. Servicing changes with this: `System.Text.Json`,
+  `System.Text.Encodings.Web`, `System.IO.Pipelines`, `System.Diagnostics.DiagnosticSource`,
+  `System.Text.Encoding.CodePages` and the `Microsoft.Extensions.*` hosting libraries are now the
+  tool's own copies, so on .NET 10 a fix to one of them arrives with a new release of the tool and
+  not with a runtime update. The installation guide says so.
 
 ## [1.4.0](https://github.com/tomas-rampas/vouchfx-mcp/releases/tag/v1.4.0) — 2026-11-21
 

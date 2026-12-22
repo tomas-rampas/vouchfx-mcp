@@ -102,7 +102,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/tomas-rampas/vouchfx-mcp</PackageProjectUrl>
     <PackageTags>mcp;model-context-protocol;vouchfx;e2e-testing</PackageTags>
-    <PackageReleaseNotes>Pinned to vouchfx engine ENGINE_PIN v1.4.0. Requires the .NET 10 runtime and the ASP.NET Core 10 shared framework; .NET 8 and 9 are not supported. The pinned CLI is itself a net10.0 build, so it needs no --allow-roll-forward. Updates the MCP SDK to 2.4.0. Eighteen tools, four prompts and eleven resources over stdio or optional bearer-authenticated HTTP. Strictly read-only: it never writes, modifies or deletes a suite file.</PackageReleaseNotes>
+    <PackageReleaseNotes>Pinned to vouchfx engine ENGINE_PIN v1.4.0. Requires the .NET 10 runtime and the ASP.NET Core 10 shared framework; .NET 8 and 9 are not supported. The pinned CLI is itself a net10.0 build, so it needs no --allow-roll-forward. Updates the MCP SDK to 2.5.0. Eighteen tools, four prompts and eleven resources over stdio or optional bearer-authenticated HTTP. Strictly read-only: it never writes, modifies or deletes a suite file.</PackageReleaseNotes>
     <!-- Deterministic, reproducible packaging — mirrors the engine CLI project. -->
     <ContinuousIntegrationBuild Condition="'$(CI)'=='true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
@@ -127,25 +127,58 @@
        2025-06-18, 2025-11-25) any protocolVersion that sorts ordinally at or after
        2026-07-28: that revision itself (it needs server/discover) and any other string
        that sorts at or after it (e.g. 2099-01-01, "bogus"). An unknown version that sorts
-       before it (e.g. 1999-01-01, "1.0") is answered with 2025-11-25. Measured on 2.4.0;
-       the negotiation code is identical at 2.2.0 and 2.3.0.
+       before it (e.g. 1999-01-01, "1.0") is answered with 2025-11-25. That was measured on 2.4.0
+       and has not been repeated on 2.5.0; the negotiation code is identical at 2.2.0 and 2.3.0.
        The revision is nevertheless served: a client that negotiates it does so through
        server/discover (measured over stdio and over the HTTP transport on 2.4.0, 2026-11-22), and
-       no code in this repository refuses it.
-       Microsoft.Extensions.Hosting (10.0.15) is a DIRECT dependency of this project, and the
-       relationship to the SDK is a floor rather than an equality — the older comment here claimed
-       it was "pinned to the exact version ModelContextProtocol itself depends on", which was never
-       true of either SDK version. ModelContextProtocol depends on
-       Microsoft.Extensions.Hosting.ABSTRACTIONS (>= 10.0.14 at 2.4.0; >= 10.0.13 at 2.3.0;
-       >= 10.0.10 at 2.2.0; >= 10.0.7 at 1.4.1), a DIFFERENT package that this repository
-       references nowhere. Restore unifies that transitive ask upward against whatever Hosting
-       drags in, so the only rule this pin must respect is that it stays at or above the SDK's
-       Abstractions floor. At 2.4.0 the floor (10.0.14) is one patch below this pin (10.0.15), so
-       there is one patch of headroom: an SDK release whose floor rises above 10.0.15 is the
-       signal to move this line. Advancing the SDK is otherwise not a reason to move it. -->
+       no code in this repository refuses it. -->
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <!-- Microsoft.Extensions.Hosting 11.0.1 — a DIRECT dependency of this project, exact-pinned.
+         Its relationship to the SDK is a floor rather than an equality by design — the older
+         comment here claimed it was "pinned to the exact version ModelContextProtocol itself
+         depends on", which was never the rule. ModelContextProtocol depends on
+         Microsoft.Extensions.Hosting.ABSTRACTIONS (>= 11.0.1 at 2.5.0; >= 10.0.14 at 2.4.0;
+         >= 10.0.13 at 2.3.0; >= 10.0.10 at 2.2.0; >= 10.0.7 at 1.4.1), a DIFFERENT package that
+         this repository references nowhere. Restore unifies that transitive ask upward against
+         whatever Hosting drags in, so the only rule restore imposes on this pin is that it stays at
+         or above the SDK's Abstractions floor.
+         At 2.5.0 the floor (11.0.1) is equal to this pin, so there is no headroom. The pin moved
+         from 10.0.15 on 2026-12-21 because the SDK's floor rose above the 10.0 band and restore
+         failed with NU1605. That was measured on the weekly Dependabot group update, which had moved
+         the four pins to 10.0.16: ModelContextProtocol 2.5.0 asks for
+         Microsoft.Extensions.Hosting.Abstractions and Microsoft.Extensions.Caching.Abstractions
+         11.0.1, and ModelContextProtocol.Core 2.5.0 for Microsoft.Extensions.Logging.Abstractions
+         11.0.1; Logging.Abstractions 11.0.1 (which Hosting.Abstractions also brings in) needs
+         System.Diagnostics.DiagnosticSource >= 11.0.1, above the direct pin of that package.
+         The four release-train pins in this file (this one,
+         Microsoft.Extensions.FileSystemGlobbing, System.Diagnostics.DiagnosticSource and
+         System.Text.Encoding.CodePages) share one version and move together with the SDK's floor:
+         the next SDK release whose floor rises above 11.0.1 is the signal to move all four.
+         Advancing the SDK is otherwise not a reason to move them. Restore does not enforce the
+         equality: it fails with NU1605 only when a pin falls below what another package asks for,
+         and nothing in the graph depends on System.Text.Encoding.CodePages at all, so check by
+         eye that the four versions match.
+         WHAT THE 11.0.x BAND COSTS on a net10.0 tool (measured 2026-12-21 on the packed tool):
+         every package in the locked graph now ships beside the application. The net10.0 restore
+         graph went from 40 to 43 packages, the tool's deps.json from 10 libraries to 44, and the
+         tool directory from 10 DLL files to 48. At 10.0.x the Microsoft.Extensions.* packages
+         other than Microsoft.Extensions.AI.Abstractions (which is in no shared framework and
+         always shipped) were in the locked graph but dropped out of deps.json at build, because
+         the .NET 10 shared framework's copies were at least as new (the reason is inferred from the lock
+         file against deps.json); at 11.0.1 the package copies are newer, so they are deployed.
+         Three of the 11.0.1 packages (Configuration.Json, Logging.Console and
+         Logging.EventSource) also declare System.Text.Json for net10.0 (their 10.0.15 versions
+         did not when read on 2026-12-21), which adds it, System.IO.Pipelines and
+         System.Text.Encodings.Web to the graph.
+         Nothing in the net10.0 graph asks for System.Net.ServerSentEvents; it still comes from
+         the user's runtime. SERVICING CONSEQUENCE: on .NET 10 a runtime update no longer patches
+         the 34 of these packages that the shared framework used to supply (System.Text.Json and
+         the Microsoft.Extensions.* libraries among them; the other 9 always shipped with the
+         tool); only a release of this tool with newer pins does. They are locked and audited
+         here. The tool still targets net10.0 and still runs on the .NET 10 runtime and the
+         ASP.NET Core 10 shared framework, which continue to be patched through runtime updates. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
   </ItemGroup>
 
   <!-- ModelContextProtocol.AspNetCore — exact-pinned, same version as ModelContextProtocol
@@ -176,10 +209,10 @@
            assertions are unaffected (verified by packing and unzipping after this reference landed —
            US-S6-07's release gate does not discover this). -->
   <ItemGroup>
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
   </ItemGroup>
 
-  <!-- System.Diagnostics.DiagnosticSource 10.0.15 — exact-pinned, no wildcard, and PROMOTED FROM
+  <!-- System.Diagnostics.DiagnosticSource 11.0.1 — exact-pinned, no wildcard, and PROMOTED FROM
        TRANSITIVE rather than newly introduced: Microsoft.Extensions.Hosting above already drags this
        exact version into the output. Declaring it is the point (US-S6-04, amended 2026-09-12).
 
@@ -206,16 +239,20 @@
 
        Tests consume the spans through a plain ActivityListener — the identical seam an exporter
        subscribes to — so there is no OTel package on the test side either. -->
-  <!-- NU1510 (SDK 10 package pruning): on net10.0 the .NET 10 shared framework already carries
-       System.Diagnostics.DiagnosticSource, so NuGet reports the reference as unnecessary and
-       -warnaserror turns that into a restore failure. The shared framework supplies this assembly
-       at run time; the reference is kept as the declaration of record and contributes no file to
-       the package (checked 2026-11-22 at 10.0.15: the packed tool holds no such DLL and its
-       deps.json has no entry), and the downstream lock files (tests/ and fixtures) no longer list
-       it; only this project's own lock file keeps it, as Direct 10.0.15. NoWarn is scoped to this
-       one reference and to this one code rather than raised project-wide. -->
+  <!-- NU1510 (SDK 10 package pruning) is no longer raised for this reference, so the per-reference
+       suppression of that code it carried was removed on 2026-12-21. The .NET 10 shared framework
+       carries a 10.0.x System.Diagnostics.DiagnosticSource, and restore prunes any 10.0.x version
+       of the package (the recorded prune range ends at 10.0.32767): the 10.0.15 pin was flagged
+       as unnecessary, the 11.0.1 pin is outside that range and is not. Measured at 11.0.1 on
+       2026-12-21: with the attribute removed, a forced restore and the Release build with
+       -warnaserror both pass with no NU1510. The consequence is that this reference now
+       contributes a file: the packed tool holds System.Diagnostics.DiagnosticSource.dll 11.0.1
+       and its deps.json lists it, where the 10.0.15 pin checked on 2026-11-22 contributed
+       nothing and the shared framework supplied the assembly. The downstream lock files
+       (tests/Vouchfx.Mcp.Tests, RunLockHolderFixture and StdioServerFixture) list it again, as
+       Transitive 11.0.1. -->
   <ItemGroup>
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.15" NoWarn="NU1510" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="11.0.1" />
   </ItemGroup>
 
   <!-- YamlDotNet 16.3.0 — exact-pinned, no wildcards. (JsonSchema.Net has its OWN, deliberately
@@ -296,11 +333,11 @@
        filtering is what makes the version divergence tolerable, and it is pinned by the suppression
        tests; a further bump means re-checking them, not just the build. -->
   <ItemGroup>
-    <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
+    <PackageReference Include="JsonSchema.Net" Version="9.7.3" />
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
-  <!-- System.Text.Encoding.CodePages 10.0.15 — first-party Microsoft, exact-pinned (no wildcards).
+  <!-- System.Text.Encoding.CodePages 11.0.1 — first-party Microsoft, exact-pinned (no wildcards).
        Needed so this server can DECODE the engine CLI's redirected output with the Windows CONSOLE
        OUTPUT code page (issue #70): a .NET child writes its redirected stdout in
        GetConsoleOutputCP()'s code page, and on a non-65001 console that is an OEM page (852, 437,
@@ -312,35 +349,38 @@
        DECODE-side dependency only; nothing here changes how this server ENCODES its own JSON-RPC
        stdout, which stays untouched.
 
-       VERSION: bumped 8.0.0 -> 10.0.12 (Dependabot PR #120, reproduced here after the PR itself
-       went red on a stale downstream lock file — see .github/dependabot.yml's header comment).
+       VERSION: it was bumped from 8.0.0 to 10.0.12 (Dependabot PR #120, reproduced here after the
+       PR itself went red on a stale downstream lock file — see .github/dependabot.yml's header
+       comment), and moved to 11.0.1 on 2026-12-21 with the three other release-train pins.
        Unlike YamlDotNet below, nothing reads this package's version outside this project — the
-       engine process never touches it, so there is no fleet-parity claim to violate — and it now
+       engine process never touches it, so there is no fleet-parity claim to violate — and it
        sits in the SAME dotnet/runtime release-train band this project already pins
        Microsoft.Extensions.Hosting/System.Diagnostics.DiagnosticSource/
-       Microsoft.Extensions.FileSystemGlobbing to (10.0.15), for the identical reason
+       Microsoft.Extensions.FileSystemGlobbing to (11.0.1), for the identical reason
        FileSystemGlobbing's own comment gives: one release train, one version to reconcile restore
-       against instead of two. Accepted on the -warnaserror build and the full test suite passing
-       unchanged on CI (PR #121's build job, an unprivileged runner). On the root sandbox that also
-       verified it, one pre-existing row (GetRunArtifactsOrchestratorTests
+       against instead of two. The 10.0.12 bump was accepted on the -warnaserror build and the full
+       test suite passing unchanged on CI (PR #121's build job, an unprivileged runner). On the
+       root sandbox that also verified it, one pre-existing row (GetRunArtifactsOrchestratorTests
        .AnUnreadableEventsFile_IsReportedAsAGapWithItsOwnReason_NotRefused, which arranges a
        file-mode denial that root defeats) fails identically with and without this bump, so it
        says nothing about the package. GetEncoding(852) behaviour was unchanged at 10.0.12. -->
   <!-- NU1510: same as System.Diagnostics.DiagnosticSource above. CodePagesEncodingProvider ships
-       in the .NET 10 shared framework, so NuGet flags this reference as prunable. On net10.0 the
-       shared framework supplies this assembly; the reference is kept as the declaration of record
-       and contributes no file to the package; the downstream lock files no longer list it (only
-       this project's own lock file keeps it, as Direct 10.0.15). The code is silenced for this
-       one reference only. -->
+       in the .NET 10 shared framework, and NuGet flagged the 10.0.15 reference as prunable; the
+       11.0.1 pin is newer than the framework's copy and is not flagged, so the per-reference
+       suppression was removed on 2026-12-21 (measured at 11.0.1 that day: forced restore and the
+       Release build with -warnaserror pass without it, no NU1510). The reference now contributes
+       files: the packed tool holds System.Text.Encoding.CodePages.dll 11.0.1 and a
+       Windows-specific copy under runtimes/win/, and the three downstream lock files that have a
+       graph list the package as Transitive 11.0.1. -->
   <ItemGroup>
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.15" NoWarn="NU1510" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" />
   </ItemGroup>
 
-  <!-- Microsoft.Extensions.FileSystemGlobbing 10.0.15 — first-party Microsoft, exact-pinned (no
+  <!-- Microsoft.Extensions.FileSystemGlobbing 11.0.1 — first-party Microsoft, exact-pinned (no
        wildcards), and deliberately the SAME version band as Microsoft.Extensions.Hosting above:
        both come out of the dotnet/runtime extensions repo on a single release train, so pinning one
-       to 10.0.15 and the other to, say, 8.0.0 would make restore reconcile two asks for the same
-       shared dependencies. The package multi-targets net8.0 and later (including net10.0), so this
+       to 11.0.1 and the other to, say, 8.0.0 would make restore reconcile two asks for the same
+       shared dependencies. The package has a net10.0 target, so this
        net10.0 project consumes it directly rather than through a compatibility shim.
 
        Used by exactly one type: Run/SuitePathExpander, for US-S3-02's `paths` glob expansion
@@ -352,7 +392,7 @@
        single `path` does (leading-dash refusal, workspace rebase, UNC/containment, pre-flight
        validation), so it is never trusted as a security boundary. See SuitePathExpander's remarks. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
   </ItemGroup>
 
   <!-- Ship the repo-root ENGINE_PIN alongside the built executable so
