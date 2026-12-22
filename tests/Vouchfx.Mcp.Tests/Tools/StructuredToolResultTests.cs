@@ -69,7 +69,7 @@ public class StructuredToolResultTests
         // The other half of the chain's contract: the nine existing payload types must keep being
         // resolved exactly as they were before the chain existed (an unset TypeInfoResolver IS a
         // DefaultJsonTypeInfoResolver), which is what makes the golden below byte-identical.
-        var typeInfo = StructuredToolResult.Options.GetTypeInfo(typeof(ValidateSuiteResult));
+        var typeInfo = StructuredToolResult.Options.GetTypeInfo<ValidateSuiteResult>();
 
         Assert.IsType<DefaultJsonTypeInfoResolver>(typeInfo.OriginatingResolver);
     }

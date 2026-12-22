@@ -97,38 +97,47 @@ updates:
         update-types: ["version-update:semver-major"]
       # The four packages that follow the .NET release train (Microsoft.Extensions.Hosting,
       # Microsoft.Extensions.FileSystemGlobbing, System.Diagnostics.DiagnosticSource and
-      # System.Text.Encoding.CodePages) stay on the 10.0.x band while this tool targets net10.0
-      # and runs on the .NET 10 runtime and the ASP.NET Core 10 shared framework. MEASURED on the
-      # proposed 10.0.14 -> 11.0.0 group bump (2026-11-22): the net10.0 restore graph grew from 40 to
-      # 43 packages (System.Text.Json, System.IO.Pipelines and System.Text.Encodings.Web, which
-      # restore prunes at 10.0.x, entered it), and the packed tool's deps.json grew from 13 libraries
-      # (10 assemblies) to 43 (43 assemblies): 33 more assemblies (36 more DLL files, counting the
-      # Windows- and browser-specific copies) would ship beside the application, among them 27
-      # Microsoft.Extensions.* assemblies, DiagnosticSource, CodePages and System.Text.Json. At
-      # 10.0.x those Microsoft.Extensions.* packages are in the locked graph but drop out of
-      # deps.json at build (see CLAUDE.md); at 11.0.0 they no longer do.
-      # The Release build with -warnaserror also failed (CA2263 in
-      # tests/Vouchfx.Mcp.Tests/Tools/StructuredToolResultTests.cs, with System.Text.Json 11.0.0 in
-      # that project's restore graph). Only the major bump is held: patch and minor updates below
-      # 11.0 still arrive through the weekly group, which is how .NET 10 servicing fixes
-      # reach these packages. There is deliberately no `versions:` range. Dependabot security
-      # updates are not enabled for this repository (checked 2026-11-22; not re-checked since).
-      # If they are ever enabled, whether an `update-types` ignore also blocks a NuGet security
-      # update pull request is unconfirmed: assume it may, so a fix published only on 11.x could
-      # be held. The route for a held package is a manual look at the repository's Dependabot
-      # alerts (an update that could not be produced shows there as an error, not as a pull
-      # request); no scheduled workflow performs that check. The backstop that does not depend
-      # on Dependabot is NuGetAudit with NuGetAuditMode=all (Directory.Build.props), which fails
-      # restore in CI when a new advisory lands on a direct or transitive package.
-      # The two Microsoft.Extensions packages are named one by one, not by wildcard, so that a
-      # Microsoft.Extensions.* package on another version line is not held by accident; add a
-      # release-train package here when it becomes a direct reference.
-      # Lift the hold when the tool moves to net11.0, and re-measure first.
-      - dependency-name: "Microsoft.Extensions.Hosting"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.Extensions.FileSystemGlobbing"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "System.Diagnostics.DiagnosticSource"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "System.Text.Encoding.CodePages"
-        update-types: ["version-update:semver-major"]
+      # System.Text.Encoding.CodePages) are NOT held back any more. Owner decision, 2026-12-21:
+      # they are exact-pinned at 11.0.1 while the tool still targets net10.0 and runs on the
+      # .NET 10 runtime and the ASP.NET Core 10 shared framework, and the four entries that held
+      # their major updates were removed from this list.
+      # MEASURED CAUSE: ModelContextProtocol 2.5.0 raised its net10.0 dependency floor to the
+      # 11.0.1 packages (Microsoft.Extensions.Hosting.Abstractions,
+      # Microsoft.Extensions.Caching.Abstractions and Microsoft.Extensions.Logging.Abstractions
+      # 11.0.1; Logging.Abstractions 11.0.1 needs System.Diagnostics.DiagnosticSource >= 11.0.1).
+      # With the four pins held on the .NET 10 band, the weekly group update failed restore with
+      # NU1605 in five jobs, so no NuGet update could reach main.
+      # THE RULE NOW: the four packages share one version and move together with the SDK's floor.
+      # Restore enforces only part of that. It fails with NU1605 when a pin falls below what
+      # another package asks for (the SDK moving above the pins, or DiagnosticSource or
+      # FileSystemGlobbing lagging behind Hosting); that is repaired by moving all four, never by
+      # silencing the code. Other partial moves restore cleanly, System.Text.Encoding.CodePages
+      # in particular because nothing in the graph depends on it (inferred from the lock file's
+      # dependency edges, not run), so check by eye on every group update that the four versions
+      # match. A future major update of the four now arrives through the weekly group like any
+      # other update. The full account is the Microsoft.Extensions.Hosting comment in
+      # src/Vouchfx.Mcp/Vouchfx.Mcp.csproj.
+      # MEASURED COST (2026-12-21, on the packed tool, before -> after): the net10.0 restore
+      # graph went from 40 to 43 packages (System.Text.Json, System.IO.Pipelines and
+      # System.Text.Encodings.Web entered it); the packed tool's deps.json from 10 libraries to
+      # 44; the DLL files in the tool directory from 10 to 48 (44 at the top level and 4
+      # platform-specific copies under runtimes/). Every package in the locked graph now ships
+      # beside the application: on the .NET 10 band the Microsoft.Extensions.* packages other
+      # than Microsoft.Extensions.AI.Abstractions (which always shipped) were in the locked
+      # graph but dropped out of deps.json at build, and at 11.0.1 they are newer than the
+      # .NET 10 shared framework's copies, so they are deployed (the reason is inferred from the
+      # lock file against deps.json). All of them are covered by the lock files and by
+      # NuGetAudit with NuGetAuditMode=all (Directory.Build.props). Nothing in the graph asks for
+      # System.Net.ServerSentEvents; it still comes from the user's runtime.
+      # On .NET 10 a runtime update no longer patches the
+      # 34 packages the shared framework used to supply: a fix to one of them reaches users only
+      # through a release of this tool.
+      # STILL TRUE FOR THE TWO ENTRIES ABOVE: Dependabot security updates are not enabled for
+      # this repository (checked 2026-11-22; not re-checked since). If they are ever enabled,
+      # whether an ignore entry also blocks a NuGet security update pull request is unconfirmed:
+      # assume it may. The backstop that does not depend on Dependabot is NuGetAudit, which fails
+      # restore the next time a CI run restores after an advisory is published on a direct or
+      # transitive package. No scheduled workflow runs a restore, so in a quiet period the
+      # advisories have to be checked by hand.
+      # Add a release-train package to the csproj comment's list when it becomes a direct
+      # reference.
