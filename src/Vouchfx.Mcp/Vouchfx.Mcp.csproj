@@ -297,7 +297,7 @@
        tests; a further bump means re-checking them, not just the build. -->
   <ItemGroup>
     <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <!-- System.Text.Encoding.CodePages 10.0.15 — first-party Microsoft, exact-pinned (no wildcards).

@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Vouchfx.Mcp.Cli;
 using Vouchfx.Mcp.Normalization;
 using Vouchfx.Mcp.Validation;
 
@@ -194,6 +197,49 @@ public class SuiteNormalisationPipelineTests
         Assert.Null(normalisation.Validation.Summary);
         Assert.Null(normalisation.NormalizationRefused);
         Assert.Contains(normalisation.Validation.Errors, e => e.Code == "VFX-D-1102");
+    }
+
+    /// <summary>
+    /// The input of advisory GHSA-r5w3-c3gf-w53h: a sequence that contains itself, used as a mapping
+    /// key. On an affected YamlDotNet, <c>YamlStream.Load</c> hashes the key without end and the
+    /// stack overflow stops the process.
+    /// </summary>
+    /// <remarks>
+    /// <b>This guards the pipeline; it does not demonstrate the upstream fix.</b> Measured
+    /// 2026-12-30: it passes on 16.3.0 as well as on 18.1.2, because <c>YamlToJsonConverter</c> runs
+    /// first and refuses the cyclic graph on both. In a separate probe <c>YamlStream.Load</c> alone
+    /// overflowed the stack on this input on 16.3.0 and loaded it on 18.1.2.
+    /// </remarks>
+    [Fact]
+    public async Task Self_aliasing_sequence_as_a_mapping_key_is_refused_without_ending_the_process()
+    {
+        const string SelfAliasingKey = """
+            ? &k [ *k ]
+            : v
+            steps: []
+            """;
+
+        // ALWAYS in a child process. If this input ever overflows the stack again, it must end that
+        // child and fail this one test, not take the whole test host down with it.
+        var validate = await RunWorkerAsync(SelfAliasingKey, []);
+
+        Assert.True(validate.ExitCode == 0, $"The worker exited {validate.ExitCode}: {validate.Stderr}");
+        Assert.Empty(validate.Stderr);
+        var analysis = JsonSerializer.Deserialize<SuiteAnalysis>(validate.Stdout, ValidationWorkerProtocol.JsonOptions);
+        Assert.NotNull(analysis);
+        Assert.False(analysis.Valid);
+        Assert.Contains(analysis.Errors, error => error.Code == "VFX-D-1102");
+
+        var normalise = await RunWorkerAsync(SelfAliasingKey, [ValidationWorkerProtocol.NormaliseArgument]);
+
+        Assert.True(normalise.ExitCode == 0, $"The worker exited {normalise.ExitCode}: {normalise.Stderr}");
+        Assert.Empty(normalise.Stderr);
+        var normalisation =
+            JsonSerializer.Deserialize<SuiteNormalization>(normalise.Stdout, ValidationWorkerProtocol.JsonOptions);
+        Assert.NotNull(normalisation);
+        Assert.False(normalisation.Validation.Valid);
+        Assert.Contains(normalisation.Validation.Errors, error => error.Code == "VFX-D-1102");
+        Assert.Null(normalisation.NormalizedYaml);
     }
 
     [Fact]
@@ -434,6 +480,54 @@ public class SuiteNormalisationPipelineTests
             analysis.SemanticDiagnostics.Select(d => d.Code),
             normalisation.Validation.SemanticDiagnostics.Select(d => d.Code));
         Assert.Equal(analysis.Level, normalisation.Validation.Level);
+    }
+
+    /// <summary>
+    /// Runs the built server in worker mode over inline YAML. The child is owned here: whatever ends
+    /// the wait early, its whole process tree is killed and has exited before this method returns.
+    /// </summary>
+    private static async Task<(int ExitCode, string Stdout, string Stderr)> RunWorkerAsync(
+        string yaml, string[] extraArguments)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = VouchfxCliPathResolver.ResolveAbsolutePath("dotnet")!,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        startInfo.ArgumentList.Add(RepoLayout.ResolveServerDllPath());
+        startInfo.ArgumentList.Add(ValidationWorkerProtocol.WorkerModeArgument);
+        startInfo.ArgumentList.Add(ValidationWorkerProtocol.InlineYamlArgument);
+        foreach (var argument in extraArguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("Failed to start the vouchfx-mcp validation worker process.");
+
+        try
+        {
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+
+            await process.StandardInput.WriteAsync(yaml.AsMemory(), timeout.Token);
+            process.StandardInput.Close();
+
+            await process.WaitForExitAsync(timeout.Token);
+            return (process.ExitCode, await stdout, await stderr);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
+            }
+        }
     }
 
     private static string BuildDeeplyNested(int depth)

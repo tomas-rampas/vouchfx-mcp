@@ -6,11 +6,19 @@ using YamlDotNet.Core;
 namespace Vouchfx.Mcp.Tests;
 
 /// <summary>
-/// Mechanically gates the csproj's match-the-engine YamlDotNet policy, CLONE-FREE — using the one
-/// piece of engine-authored evidence this repository already ships: the vendored composed schema
-/// names the engine's own YamlDotNet version in its prose.
+/// Mechanically gates the csproj's match-the-engine YamlDotNet policy, and the one temporary
+/// exception to it, CLONE-FREE — using the one piece of engine-authored evidence this repository
+/// already ships: the vendored composed schema names the engine's own YamlDotNet version in its prose.
 /// </summary>
 /// <remarks>
+/// <para>
+/// <b>The temporary exception.</b> This project loads YamlDotNet 18.1.2 while the engine at
+/// <c>ENGINE_PIN</c> (v1.4.0) uses 16.3.0, because 16.3.0 is affected by GHSA-r5w3-c3gf-w53h and
+/// 18.1.2 is the first patched version.
+/// <see cref="Loaded_version_is_18_1_2_while_the_pinned_engine_is_older"/> holds the exception: it
+/// fails as soon as the vendored schema names 18.1.2 or later, which is when <c>ENGINE_PIN</c> has
+/// moved to an engine that carries the fix and the normal rule must return.
+/// </para>
 /// <para>
 /// <b>Why this test exists.</b> <c>Vouchfx.Mcp.csproj</c> states a correctness policy — YamlDotNet
 /// tracks the version the vouchfx ENGINE repo pins, because <c>validate_suite</c> must resolve YAML
@@ -31,17 +39,11 @@ namespace Vouchfx.Mcp.Tests;
 /// network, no engine checkout.
 /// </para>
 /// <para>
-/// <b>Why "the loaded version is AMONG the named versions" and not a plain equality.</b> Measured
-/// 2026-09-12: the schema names TWO distinct versions. Four mentions say "the pinned YamlDotNet
-/// 16.3.0" (current, and describing <c>$defs/dependency.env</c>'s and <c>service.env</c>'s null
-/// handling plus octal scalar resolution); one, inside <c>$defs/security.clientKeyPassword</c>'s
-/// <c>$comment</c>, says "the pinned YamlDotNet 15.1.6" while describing a block-scalar
-/// trailing-newline measurement. The engine's own prose has rotted there — it was measured when the
-/// engine pinned 15.1.6 and not refreshed when the engine moved on. A strict "every named version
-/// equals ours" assertion would therefore fail against a correct pin, so this test asserts the
-/// strongest statement that is actually TRUE: our loaded version must be one of the versions the
-/// engine's schema names. Combined with the exact-set pin below, a real drift still cannot pass —
-/// on 18.1.0, which is the failure this exists to catch, NO named version matches.
+/// <b>Why EVERY named version must be older.</b> Measured 2026-09-12: the schema names two distinct
+/// versions. Four mentions say 16.3.0, which is current; one, inside
+/// <c>$defs/security.clientKeyPassword</c>'s <c>$comment</c>, still says 15.1.6, from before the
+/// engine moved on. The stale mention can outlive a pin move, so "some named version is older" would
+/// stay true after the engine had caught up. Requiring all of them to be older does not.
 /// </para>
 /// <para>
 /// <b>Fail-closed in three directions</b>, following <see cref="ReadOnlySourceGuardTests"/>'
@@ -49,16 +51,14 @@ namespace Vouchfx.Mcp.Tests;
 /// rather than passing vacuously — the oracle having disappeared is exactly when this gate is most
 /// needed, and a silent pass would hand back the prose-only regime that broke. The distinct set is
 /// pinned, so the stale 15.1.6 mention being fixed upstream, or a third version appearing, fails
-/// here and gets re-triaged deliberately instead of quietly widening what counts as a match.
+/// here and gets re-triaged deliberately instead of being absorbed.
 /// </para>
 /// <para>
 /// <b>The version source is load-bearing and is NOT <c>AssemblyName.Version</c>.</b> Measured on the
-/// pinned package: <c>FileVersionInfo.FileVersion</c> is <c>16.3.0.0</c> and
-/// <c>AssemblyInformationalVersionAttribute</c> is <c>16.3.0</c>, but
-/// <c>Assembly.GetName().Version</c> is <c>16.0.0.0</c> — major-only, because YamlDotNet does not
-/// advance the assembly version within a major. Asserting against that would compare "16.0.0"
-/// to "16.3.0" and miss every 16.x drift this test is meant to catch, which is the entire class of
-/// drift most likely to happen by accident.
+/// loaded package on 2026-12-30: <c>FileVersionInfo.FileVersion</c> is <c>18.1.2.0</c>, but
+/// <c>Assembly.GetName().Version</c> is <c>18.0.0.0</c> — major-only, because YamlDotNet does not
+/// advance the assembly version within a major. A check against that could not tell 18.1.2 from the
+/// unpatched 18.x releases before it.
 /// </para>
 /// </remarks>
 public class EngineYamlDotNetPinParityTests
@@ -97,25 +97,35 @@ public class EngineYamlDotNetPinParityTests
     }
 
     [Fact]
-    public void TheLoadedYamlDotNet_IsOneOfTheVersionsTheEnginesSchemaNames()
+    public void Loaded_version_is_18_1_2_while_the_pinned_engine_is_older()
     {
-        var loaded = LoadedYamlDotNetVersion();
+        const string ExceptionVersion = "18.1.2";
+
+        Assert.Equal(ExceptionVersion, LoadedYamlDotNetVersion());
+
         var named = VersionsNamedBySchema();
+        Assert.NotEmpty(named);
+
+        // System.Version, not text: as text, "9.0.0" would sort above "18.1.2".
+        var notOlder = named
+            .Where(version => System.Version.Parse(version) >= System.Version.Parse(ExceptionVersion))
+            .ToArray();
 
         Assert.True(
-            named.Contains(loaded, StringComparer.Ordinal),
-            $"This project loads YamlDotNet {loaded}, which is NOT among the version(s) the engine's " +
-            $"own vendored schema names ({string.Join(", ", named)}). That is the match-the-engine " +
-            "policy in Vouchfx.Mcp.csproj being violated — the same break that went unnoticed for 46 " +
-            "days while this project sat on 18.1.0. Fix the PackageReference to match the engine, or, " +
-            "if the engine genuinely moved, advance ENGINE_PIN and re-sync vendored/ first.");
+            notOlder.Length == 0,
+            $"The pinned engine's schema now names YamlDotNet {string.Join(", ", notOlder)}, so the " +
+            $"engine has caught up with {ExceptionVersion} and the temporary exception to the " +
+            "match-the-engine policy is over. End it: replace this test with one that requires the " +
+            "loaded version to be among the versions the schema names, set the PackageReference to the " +
+            "engine's version, and remove the exception from the comments in Vouchfx.Mcp.csproj, " +
+            "ENGINE_PIN, CLAUDE.md, .github/dependabot.yml and docs/tools-and-resources.md.");
     }
 
     [Fact]
     public void TheSetOfVersionsNamedBySchema_IsExactlyTheRecordedSet()
     {
         // Exact equality, not a subset check: a third version appearing, or the stale 15.1.6 mention
-        // being corrected upstream, both change what "is among the named versions" licenses above.
+        // being corrected upstream, both change what the comparison with the engine above rests on.
         // Either is a deliberate re-triage, not something to absorb silently.
         Assert.Equal(
             ExpectedVersionsNamedBySchema.OrderBy(v => v, StringComparer.Ordinal).ToArray(),
@@ -126,22 +136,12 @@ public class EngineYamlDotNetPinParityTests
     public void TheVersionSource_IsTheFileVersion_NotTheMajorOnlyAssemblyVersion()
     {
         // Pins the caveat in this type's remarks, so a future "simplification" to GetName().Version
-        // fails here with the reason rather than quietly making the parity check unable to see a
-        // 16.3 -> 16.x move.
-        //
-        // THE MIDDLE ASSERTION DOES A SECOND JOB, and it is the one this method's name does not
-        // advertise. TheLoadedYamlDotNet_IsOneOfTheVersionsTheEnginesSchemaNames can only require
-        // membership of the set the schema names, and that set legitimately contains the engine's
-        // own STALE 15.1.6 mention — so a downgrade to 15.1.6 would satisfy it. The StartsWith below
-        // is what actually pins the concrete version this project is supposed to be on, and it is
-        // therefore the assertion that rejects 15.1.6, not just 18.1.0. Both are needed and neither
-        // subsumes the other: membership catches a drift to a version the engine has never named,
-        // this catches a drift to one it named years ago. Update this literal ONLY together with the
-        // PackageReference and the ENGINE_PIN bump that justifies it.
+        // fails here with the reason rather than quietly making the version checks unable to see a
+        // move within a major. Update both literals only together with the PackageReference.
         var assembly = typeof(Scanner).Assembly;
 
-        Assert.Equal("16.0.0.0", assembly.GetName().Version?.ToString());
-        Assert.StartsWith("16.3.0", LoadedYamlDotNetVersion(), StringComparison.Ordinal);
+        Assert.Equal("18.0.0.0", assembly.GetName().Version?.ToString());
+        Assert.Equal("18.1.2", LoadedYamlDotNetVersion());
         Assert.NotEqual(assembly.GetName().Version?.ToString(), LoadedYamlDotNetVersion());
     }
 
@@ -180,8 +180,8 @@ public class EngineYamlDotNetPinParityTests
 
         var fileVersion = FileVersionInfo.GetVersionInfo(location);
 
-        // FileVersion is "16.3.0.0"; the schema names "16.3.0". Compare on the three-part form both
-        // sides actually express, rather than padding the schema's text to four parts.
+        // FileVersion is "18.1.2.0"; the schema names versions as "16.3.0". Compare on the
+        // three-part form both sides actually express, rather than padding the schema's text to four parts.
         return $"{fileVersion.FileMajorPart}.{fileVersion.FileMinorPart}.{fileVersion.FileBuildPart}";
     }
 
