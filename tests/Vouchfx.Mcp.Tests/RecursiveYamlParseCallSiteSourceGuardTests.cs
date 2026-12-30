@@ -15,8 +15,8 @@ namespace Vouchfx.Mcp.Tests;
 /// on the library version. On YamlDotNet 16.3.0, where this guard was written, a nested-flow document
 /// about 900 levels deep ended the whole server process with a native stack overflow that no try/catch
 /// can contain. On 18.1.2, the version loaded now, depth is a catchable exception (measured
-/// 2026-12-30: 100 levels of ordinary nesting), but a few aliases still expand without limit until memory
-/// runs out.
+/// 2026-12-30: about 100 levels of ordinary nesting), but a few aliases still expand without limit until
+/// memory runs out.
 /// </para>
 /// <para>
 /// So "the safety guard runs before any recursive YamlDotNet parse" is a must-not-spread rule, and it

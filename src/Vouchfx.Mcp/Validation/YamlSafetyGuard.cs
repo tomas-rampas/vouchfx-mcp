@@ -27,7 +27,9 @@ namespace Vouchfx.Mcp.Validation;
 /// or indentation levels drives YamlDotNet's recursive descent deep.
 /// <para>
 /// <b>What the library does, measured 2026-12-30</b> with one child process per depth. Each pair is
-/// the last depth that completes and the first that fails, in levels as this guard counts them:
+/// the last depth that completes and the first that fails, in levels as this guard counts them. The
+/// pairs are for a scalar in the innermost collection; an empty innermost collection reaches one level
+/// more (on 18.1.2 nested empty flow sequences complete at 100 and fail at 101):
 /// <list type="bullet">
 /// <item><description><b>Ordinary nesting</b> (nested flow collections, block mappings,
 /// <c>- - -</c>), 18.1.2: 99 / 100 for all four consumers. <c>Deserializer.Deserialize</c>
@@ -36,8 +38,9 @@ namespace Vouchfx.Mcp.Validation;
 /// <see cref="InvalidOperationException"/>, and so do load plus save and <c>YamlNode.Equals</c>, which
 /// have to load first.</description></item>
 /// <item><description><b>The two shapes this guard undercounts</b> (an indentless sequence and a
-/// single-pair flow mapping, see below), 18.1.2: 49 / 50, with the same
-/// exceptions.</description></item>
+/// single-pair flow mapping, see below), 18.1.2: 49 / 50, with the same exceptions. That pair is for a
+/// document that consists only of the shape; a single-pair chain under a mapping key loads at 50 and
+/// fails at 51.</description></item>
 /// <item><description><b>16.3.0, for comparison</b>: a native stack overflow that ends the process.
 /// Nested flow: 880 / 900 for the deserializer and 3000 / 3800 (a coarse grid) for the other three.
 /// The two undercounted shapes: 458 / 465 for the deserializer and 1553 / 1561 for
@@ -48,21 +51,23 @@ namespace Vouchfx.Mcp.Validation;
 /// </para>
 /// <para>
 /// <b>What the cap of 64 means against those limits.</b> <see cref="MaxNestingDepth"/> is below the
-/// library limit for ordinary nesting (100) and above it for the two undercounted shapes (50). In
-/// that gap the library's refusal is an ordinary, catchable failure that <see cref="SuiteValidator"/>
-/// reports as <c>VFX-D-1102</c>, where the guard itself would have reported <c>VFX-D-1104</c>.
+/// library limit for ordinary nesting (about 100) and above it for the two undercounted shapes (about
+/// 50). In that gap the library's refusal is an ordinary, catchable failure that
+/// <see cref="SuiteValidator"/> reports as <c>VFX-D-1102</c>, where the guard itself would have
+/// reported <c>VFX-D-1104</c>.
 /// </para>
 /// <para>
 /// <b>64 is where the guard refuses, not a depth a suite can use.</b> The converter runs next, and its
-/// JSON serialiser stops at 50 real levels on both library versions: 50 as this guard counts for
-/// ordinary nesting, 25 for the two undercounted shapes. Such a suite is refused with
-/// <c>VFX-D-1102</c>. Measured 2026-12-30 through the real worker, with and without normalisation: 24
-/// shapes at 11 depths each gave exit 0 every time.
+/// JSON serialiser refuses a value nested inside 50 or more real levels on both library versions (an
+/// empty innermost collection is refused from 51): about 50 as this guard counts for ordinary nesting,
+/// and about 25 for the two undercounted shapes. Such a suite is refused with <c>VFX-D-1102</c>.
+/// Measured 2026-12-30 through the real worker, with and without normalisation: 24 shapes at 11 depths
+/// each gave exit 0 every time.
 /// </para>
 /// <para>
 /// <b>History.</b> On 18.1.0 the library threw at depth 131. On 16.3.0 (2026-09-12 to 2026-12-30) it
 /// had no limit, and this cap was the only barrier against the crash. On 18.1.2 the limit is back, at
-/// 100. The cap did not change through any of this.
+/// about 100. The cap did not change through any of this.
 /// </para>
 /// </description></item>
 /// <item><description>
@@ -122,9 +127,10 @@ public static class YamlSafetyGuard
     /// Maximum accepted suite size, in UTF-8 bytes. Real <c>.e2e.yaml</c> suites are small,
     /// hand-authored documents — even a large, multi-step suite is well under 100 KB, so this 2 MB
     /// cap still leaves 20x+ headroom over any plausible legitimate suite. Headroom is not what sets
-    /// the cap, though: it is chosen so that every suite this guard ADMITS can also be VALIDATED
-    /// within <see cref="ValidationWorkerClient.DefaultTimeout"/> (10 s) with margin to spare — the
-    /// budget-reconciliation the earlier 5 MB value got wrong (issue #73). A file over the cap is
+    /// the cap, though: it was chosen, from measurements on one reference host (2026-09-05, YamlDotNet
+    /// 18.1.0), so that an admitted suite can also be validated within
+    /// <see cref="ValidationWorkerClient.DefaultTimeout"/> (10 s); a slower host can still exceed that.
+    /// The earlier 5 MB value got this budget reconciliation wrong (issue #73). A file over the cap is
     /// still rejected by its length alone, before <c>File.ReadAllText</c> (or this guard's own scan)
     /// ever has to process it.
     /// </summary>
@@ -156,7 +162,7 @@ public static class YamlSafetyGuard
     /// widening the wall clock.
     /// </para>
     /// <para>
-    /// <b>Those figures were taken on YamlDotNet 16.3.0.</b> On 2026-12-30 one 2 MB suite of 12 328
+    /// <b>Those figures were taken on YamlDotNet 18.1.0.</b> On 2026-12-30 one 2 MB suite of 12 328
     /// <c>http.rest</c> steps ran on both library versions, on one developer host, three runs each: 14.0-15.8 s
     /// on 18.1.2 and 15.0-15.9 s on 16.3.0, and with normalization 17.6-18.7 s and 18.1-21.9 s. The library
     /// move therefore did not make validation slower. It also shows that the margin above belongs to the
@@ -172,11 +178,11 @@ public static class YamlSafetyGuard
     /// -&gt; <c>steps[]</c> -&gt; step object -&gt; at most one or two further levels (e.g.
     /// <c>expect.row</c>, <c>avro.schema</c>). 64 gives roughly 8-10x headroom over any legitimate
     /// document's structural depth. On YamlDotNet 18.1.2 it is below the library's own limit for
-    /// ordinary nesting (100) and above it for an indentless sequence or a single-pair flow mapping (50
-    /// as counted here), where the result is an ordinary <c>VFX-D-1102</c> refusal instead of this
-    /// guard's <c>VFX-D-1104</c>. It is not a usable depth: the YAML-to-JSON conversion that follows
-    /// already refuses at 50 real levels, also with <c>VFX-D-1102</c>. This type's deep-nesting remark
-    /// has the measurements.
+    /// ordinary nesting (about 100) and above it for an indentless sequence or a single-pair flow
+    /// mapping (about 50 as counted here), where the result is an ordinary <c>VFX-D-1102</c> refusal
+    /// instead of this guard's <c>VFX-D-1104</c>. It is not a usable depth: the YAML-to-JSON conversion
+    /// that follows already refuses at about 50 real levels, also with <c>VFX-D-1102</c>. This type's
+    /// deep-nesting remark has the measurements.
     /// </summary>
     public const int MaxNestingDepth = 64;
 

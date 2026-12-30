@@ -173,13 +173,12 @@ public class ValidationWorkerClientTests
     public async Task ValidateAsync_DeeplyNestedFlowBracketFile_ReturnsTooDeepThroughTheWorkerWithoutHanging()
     {
         // The crash shape from the security review (a native stack overflow on YamlDotNet 16.3.0, a
-        // catchable exception on 18.1.2). The worker's
-        // own YamlSafetyGuard (running the Scanner-based depth bound — safe against this proven
-        // shape, see YamlSafetyGuard's remarks) must reject it well within the timeout, and this
-        // call must return promptly either way: if the guard somehow failed to catch it, the
-        // worker process itself would be the one to crash/hang, which ValidateAsync must still
-        // resolve to a structured result (too-deep on success, validation-timeout/
-        // validation-worker-failed if the worker itself misbehaved) rather than hanging this test.
+        // catchable exception on 18.1.2). The worker's own YamlSafetyGuard (running the Scanner-based
+        // depth bound — safe against this proven shape, see YamlSafetyGuard's remarks) must reject it
+        // well within the timeout, and this call must return promptly either way: if the guard missed
+        // it, the converter would refuse it on 18.1.2 and the code would be VFX-D-1102 (on 16.3.0 the
+        // worker process would have crashed). ValidateAsync must return a structured result in every
+        // case rather than hang this test.
         //
         // Newline-separated brackets (one per line), not a single 40,000-char line: still 20,000
         // deep (a newline in flow context is whitespace), but every line is under the per-line cap,

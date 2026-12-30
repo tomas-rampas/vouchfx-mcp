@@ -223,8 +223,8 @@ public class SuiteNormalisationPipelineTests
         // child and fail this one test, not take the whole test host down with it.
         var validate = await RunWorkerAsync(SelfAliasingKey, []);
 
-        Assert.True(validate.ExitCode == 0, $"The worker exited {validate.ExitCode}: {validate.Stderr}");
-        Assert.Empty(validate.Stderr);
+        Assert.True(validate.ExitCode == 0, $"The worker exited {validate.ExitCode}.");
+        Assert.True(validate.Stderr.Length == 0, "The worker wrote to stderr.");
         var analysis = JsonSerializer.Deserialize<SuiteAnalysis>(validate.Stdout, ValidationWorkerProtocol.JsonOptions);
         Assert.NotNull(analysis);
         Assert.False(analysis.Valid);
@@ -232,8 +232,8 @@ public class SuiteNormalisationPipelineTests
 
         var normalise = await RunWorkerAsync(SelfAliasingKey, [ValidationWorkerProtocol.NormaliseArgument]);
 
-        Assert.True(normalise.ExitCode == 0, $"The worker exited {normalise.ExitCode}: {normalise.Stderr}");
-        Assert.Empty(normalise.Stderr);
+        Assert.True(normalise.ExitCode == 0, $"The worker exited {normalise.ExitCode}.");
+        Assert.True(normalise.Stderr.Length == 0, "The worker wrote to stderr.");
         var normalisation =
             JsonSerializer.Deserialize<SuiteNormalization>(normalise.Stdout, ValidationWorkerProtocol.JsonOptions);
         Assert.NotNull(normalisation);

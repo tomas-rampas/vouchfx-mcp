@@ -39,8 +39,8 @@ namespace Vouchfx.Mcp.Tests;
 /// network, no engine checkout.
 /// </para>
 /// <para>
-/// <b>Why EVERY named version must be older.</b> Measured 2026-09-12: the schema names two distinct
-/// versions. Four mentions say 16.3.0, which is current; one, inside
+/// <b>Why EVERY named version must be older.</b> Measured 2026-12-30: the schema names two distinct
+/// versions. Three mentions say 16.3.0, which is current; one, inside
 /// <c>$defs/security.clientKeyPassword</c>'s <c>$comment</c>, still says 15.1.6, from before the
 /// engine moved on. The stale mention can outlive a pin move, so "some named version is older" would
 /// stay true after the engine had caught up. Requiring all of them to be older does not.
@@ -118,7 +118,8 @@ public class EngineYamlDotNetPinParityTests
             "match-the-engine policy is over. End it: replace this test with one that requires the " +
             "loaded version to be among the versions the schema names, set the PackageReference to the " +
             "engine's version, and remove the exception from the comments in Vouchfx.Mcp.csproj, " +
-            "ENGINE_PIN, CLAUDE.md, .github/dependabot.yml and docs/tools-and-resources.md.");
+            "Directory.Build.props, YamlSafetyGuard.cs, ENGINE_PIN, CLAUDE.md, .github/dependabot.yml " +
+            "and docs/tools-and-resources.md.");
     }
 
     [Fact]

@@ -172,21 +172,20 @@ namespace Vouchfx.Mcp.Normalization;
 /// <item><description>2.0 MB (at <see cref="YamlSafetyGuard.MaxSuiteSizeBytes"/>, the cap) —
 /// 6.5 s, 7.0 s (slowest of three normalize runs 7.24 s).</description></item>
 /// </list>
-/// These figures were taken on YamlDotNet 16.3.0. On 2026-12-30 a different 2 MB suite (12 328 steps), on
+/// These figures were taken on YamlDotNet 18.1.0. On 2026-12-30 a different 2 MB suite (12 328 steps), on
 /// one developer host, took 14.0-15.8 s to validate and 17.6-18.7 s with normalization on 18.1.2, against
 /// 15.0-15.9 s and 18.1-21.9 s on 16.3.0. The library move did not make this slower, but that suite did
 /// not fit the 10 s budget on that host with either version, so read the margin below as a property of
 /// the host and suite it was measured on.
-/// So <b>normalization is a ~0.5 s / ~10% surcharge, not the tipping point</b>: a worst-case suite
-/// AT the cap completes BOTH the validate pass and the slower normalize path within
-/// <c>ValidationWorkerClient.DefaultTimeout</c> (10 s), ~3 s under the budget. The 2 MB cap
-/// (<see cref="YamlSafetyGuard.MaxSuiteSizeBytes"/>) is deliberately set so that an ADMITTED suite is
-/// expected to finish; VFX-E-1150 is now reachable essentially only through transient host load / CPU
-/// contention, not suite size. The hardened wall clock is deliberately not relaxed for this tool — it
-/// exists for uninterruptible parser spins, and widening it would trade a real defence for a marginal
-/// one; the reconciliation lives in the size cap instead (see <c>YamlSafetyGuard</c>). The practical
-/// ceiling is documented to callers too (see <c>NormalizeSuiteTool</c>'s description and
-/// <c>docs/tools-and-resources.md</c>).
+/// On the 2026-09-05 figures, <b>normalization is a ~0.5 s / ~10% surcharge, not the tipping point</b>:
+/// a worst-case suite AT the cap completed BOTH the validate pass and the slower normalize path on that
+/// host within <c>ValidationWorkerClient.DefaultTimeout</c> (10 s), ~3 s under the budget. The 2 MB cap
+/// (<see cref="YamlSafetyGuard.MaxSuiteSizeBytes"/>) was set from those figures; on a slower host a
+/// suite near the cap can still reach VFX-E-1150, as the 2026-12-30 runs show. The hardened wall clock
+/// is deliberately not relaxed for this tool — it exists for uninterruptible parser spins, and widening
+/// it would trade a real defence for a marginal one; the reconciliation lives in the size cap instead
+/// (see <c>YamlSafetyGuard</c>). The practical ceiling is documented to callers too (see
+/// <c>NormalizeSuiteTool</c>'s description and <c>docs/tools-and-resources.md</c>).
 /// </para>
 /// </remarks>
 internal static class SuiteNormalizer
@@ -274,13 +273,13 @@ internal static class SuiteNormalizer
     /// </para>
     /// <para>
     /// On YamlDotNet 18.1.2 the library limits its own depth: <c>YamlStream.Load</c>, which the emit and
-    /// the comparison both need first, throws <see cref="InvalidOperationException"/> at 100 levels
+    /// the comparison both need first, throws <see cref="InvalidOperationException"/> at about 100 levels
     /// (measured 2026-12-30, one depth per child process). The <c>catch (YamlException)</c> below does
     /// NOT cover that type. It does not need to on the production path: <c>SuiteValidator.NormaliseYaml</c>
-    /// calls in only after the converter has succeeded, and the converter refuses at 50 real levels, half
-    /// of that limit. On top of that, <see cref="YamlLineResolver.TryParseYamlRoot"/> turns any exception
-    /// from a load into <see langword="null"/>. That the emit and the comparison cannot reach the limit
-    /// is therefore inferred from the call order, and consistent with a sweep of 24 nesting shapes
+    /// calls in only after the converter has succeeded, and the converter refuses at about 50 real levels,
+    /// about half of that limit. On top of that, <see cref="YamlLineResolver.TryParseYamlRoot"/> turns any
+    /// exception from a load into <see langword="null"/>. That the emit and the comparison cannot reach the
+    /// limit is therefore inferred from the call order, and consistent with a sweep of 24 nesting shapes
     /// through the real worker with <c>--normalize</c>, in which every run exited 0. On 16.3.0 there was
     /// no such limit: the same calls overflowed the native stack somewhere above depth 3000.
     /// </para>

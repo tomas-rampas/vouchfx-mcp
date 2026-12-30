@@ -23,18 +23,20 @@ Public availability requires a published GitHub Release and the package's availa
   four .NET packages are not taken: on `net10.0` they would add 33 assemblies to the tool, so
   Dependabot now skips their major updates.
 - Document the nesting limits, which have not changed. The cap stays at 64 levels. It is below the YAML
-  library's own limit for ordinary nesting (100) and above it for an indentless sequence or a
-  single-pair flow mapping (50 as the cap counts), where the suite is refused with `VFX-D-1102` instead
-  of `VFX-D-1104`. Conversion to JSON already refuses at 50 real levels, so 64 is not a usable depth.
+  library's own limit for ordinary nesting (about 100) and above it for an indentless sequence or a
+  single-pair flow mapping (about 50 as the cap counts), where a suite up to the cap is refused with
+  `VFX-D-1102` instead of `VFX-D-1104`. Conversion to JSON already refuses at about 50 real levels, so
+  64 is not a usable depth.
 
 ### Security
 
 - Update `YamlDotNet` to 18.1.2 (from 16.3.0), which fixes
   [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). This is newer than the 16.3.0
   in the pinned engine 1.4.0, so `validate_suite` and `normalize_suite` could read some YAML values
-  differently from CLI 1.4.0. No such value is known; 155 sample documents converted identically on both
-  versions. The difference ends when the server pins an engine that carries 18.1.2 or later. Some
-  `VFX-D-1102` messages for deeply nested suites have new text; the code is the same.
+  differently from CLI 1.4.0. The two library versions are known to differ on unusual input, such as an
+  empty key in a block sequence item (`- : x`); 155 sample documents converted identically, which is a
+  sample and not proof. The difference ends when the server pins an engine that carries 18.1.2 or
+  later. Some `VFX-D-1102` messages for deeply nested suites have new text; the code is the same.
 
 ## [1.4.0](https://github.com/tomas-rampas/vouchfx-mcp/releases/tag/v1.4.0) — 2026-11-21
 
