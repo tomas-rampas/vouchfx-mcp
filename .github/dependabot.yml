@@ -73,15 +73,17 @@ updates:
       nuget-dependencies:
         patterns:
           - "*"
-    # YamlDotNet is pinned to the vouchfx ENGINE repo's own centrally-pinned version, not to
+    # YamlDotNet normally follows the vouchfx ENGINE repo's own centrally-pinned version, not
     # whatever nuget.org publishes next — fleet consistency (YAML scalar-resolution parity
     # with the engine's validate_suite verdicts) is a correctness property here, mechanically
     # enforced by EngineYamlDotNetPinParityTests, and the full rationale lives in the
     # PackageReference "YamlDotNet" comment in src/Vouchfx.Mcp/Vouchfx.Mcp.csproj. PR #120
     # proposed 16.3.0 -> 18.1.0 (Dependabot's group bump); evaluated and rejected on exactly
-    # this ground. Do not remove this entry without re-reading that comment; a genuine advance
-    # here only ever follows the engine's own Directory.Packages.props pin, never Dependabot's
-    # proposal, per the procedure that comment records.
+    # this ground. TEMPORARY EXCEPTION: since 2026-12-30 this repo is on 18.1.2, ahead of the
+    # pinned engine 1.4.0 (16.3.0), because 16.3.0 is affected by GHSA-r5w3-c3gf-w53h. That ends
+    # when ENGINE_PIN moves to an engine that carries 18.1.2 or later. The entry stays throughout:
+    # a routine advance here follows the engine's own Directory.Packages.props pin, never
+    # Dependabot's proposal. Do not remove it without re-reading the csproj comment.
     ignore:
       - dependency-name: "YamlDotNet"
       # Microsoft.CodeAnalysis.CSharp (test-only) follows the engine repo's central pin, and a

@@ -10,29 +10,26 @@ namespace Vouchfx.Mcp.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Why this became structural at the 16.3.0 pin.</b> Every call site on this list is required to
-/// run <see cref="Vouchfx.Mcp.Validation.YamlSafetyGuard"/> first. While this project was pinned to
-/// YamlDotNet 18.1.0 an unguarded call site was a bug with a recoverable failure mode: the
-/// deserializer raised a catchable <c>MaximumRecursionLevelReachedException</c>, so a missed guard
-/// surfaced as an ugly error rather than an outage. On the engine-matching 16.3.0 pin it does not.
-/// Measured 2026-09-12, one depth per child process: <c>Deserializer.Deserialize</c> completes at
-/// nesting depth 880 and, at 900, dies of an UNCATCHABLE native stack overflow that takes the whole
-/// server process with it; the <c>YamlStream</c> paths behind <c>TryParseYamlRoot</c> do the same at
-/// ~3900. No exception is raised at any depth, so there is no try/catch anywhere downstream that can
-/// contain a new unguarded call site.
+/// <b>Why this is structural.</b> Every call site on this list is required to run
+/// <see cref="Vouchfx.Mcp.Validation.YamlSafetyGuard"/> first. What an unguarded call site costs depends
+/// on the library version. On YamlDotNet 16.3.0, where this guard was written, a nested-flow document
+/// about 900 levels deep ended the whole server process with a native stack overflow that no try/catch
+/// can contain. On 18.1.2, the version loaded now, depth is a catchable exception (measured
+/// 2026-12-30: about 100 levels of ordinary nesting), but a few aliases still expand without limit until
+/// memory runs out.
 /// </para>
 /// <para>
-/// That turns "the safety guard runs before any recursive YamlDotNet parse" from a convention into a
-/// must-not-spread rule, and this repository holds those the same way every time — structurally, and
-/// fail-closed. A comment cannot: both methods are reachable, both are convenient, and a new call to
-/// either would make every other test in this repository pass.
+/// So "the safety guard runs before any recursive YamlDotNet parse" is a must-not-spread rule, and it
+/// must not depend on which version happens to be loaded. This repository holds such rules
+/// structurally, and fail-closed. A comment cannot: both methods are reachable, both are convenient, and
+/// a new call to either would make every other test in this repository pass.
 /// </para>
 /// <para>
 /// <b>Why the wrapper scan alone is not enough, and what the second scan adds.</b> Pinning
 /// <c>Convert</c> and <c>TryParseYamlRoot</c> pins the two WRAPPERS — it says nothing about code
 /// that bypasses them. A future <c>new YamlStream().Load(reader)</c> or
 /// <c>new DeserializerBuilder().Build().Deserialize(text)</c> dropped into an unguarded file reaches
-/// exactly the same recursive descent, with exactly the same uncatchable crash, and would satisfy
+/// exactly the same recursive descent and alias expansion, with exactly the same cost, and would satisfy
 /// every wrapper assertion in this class. That is the likelier mistake, not the less likely one:
 /// someone who wants "just parse this YAML" reaches for the library directly rather than hunting for
 /// this repository's wrapper. So the raw ENGINE constructors are pinned too, fail-closed in both
@@ -42,9 +39,9 @@ namespace Vouchfx.Mcp.Tests;
 /// <b><see cref="YamlDotNet.Core.Scanner"/> is deliberately excluded from that set and pinned
 /// separately.</b> It is the flat TOKENISER, not the recursive-descent parser, and it is what
 /// <see cref="Vouchfx.Mcp.Validation.YamlSafetyGuard"/> itself runs to measure depth before anything
-/// else is allowed to touch the text — measured 2026-09-12, it tokenises 2000-deep versions of all
-/// three proven attack shapes in 69 ms / 41 ms / 6 ms where the deserializer on the same input
-/// crashes the process. Lumping it in with the dangerous constructors would force the guard to
+/// else is allowed to touch the text — measured on 18.1.2 (2026-12-30), it tokenises 2000-deep versions
+/// of all three attack shapes in 81 ms / 70 ms / 10 ms, where the deserializer refuses the same input (and
+/// on 16.3.0 crashed the process). Lumping it in with the dangerous constructors would force the guard to
 /// allow-list itself for using the safe tool, which inverts the message. It gets its own
 /// exact-equality assertion instead, so it also cannot spread unnoticed — which is what made issue
 /// #85's second, reviewed site (<c>SuiteNormalizer.ContainsComment</c>) fail by name and get argued

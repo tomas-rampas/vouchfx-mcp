@@ -22,8 +22,8 @@
 
     <!-- NuGet lock files (issue #79). Direct PackageReferences across this solution are
          already exact-pinned (see the per-package rationale comments in
-         src/Vouchfx.Mcp/Vouchfx.Mcp.csproj — YamlDotNet fleet-parity, JsonSchema.Net's
-         deliberate divergence), but nothing pinned the TRANSITIVE closure: a hijacked or
+         src/Vouchfx.Mcp/Vouchfx.Mcp.csproj — YamlDotNet's fleet-parity rule and its temporary
+         exception, JsonSchema.Net's deliberate divergence), but nothing pinned the TRANSITIVE closure: a hijacked or
          silently-bumped transitive package could still slip into a restore unnoticed.
          RestorePackagesWithLockFile=true makes every project restore produce/consume a
          packages.lock.json recording the resolved graph (direct and transitive) by exact

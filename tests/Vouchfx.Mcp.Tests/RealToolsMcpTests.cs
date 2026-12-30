@@ -170,11 +170,11 @@ public class RealToolsMcpTests
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         await using var harness = await McpTestHarness.StartAsync(cts.Token);
 
-        // The proven native-StackOverflowException shape from the security review, written to a
-        // real file so this exercises validate_suite's full path (file read -> guard) exactly as
-        // an attacker-supplied path would. The guard must reject it from the raw text alone,
-        // strictly before any YamlDotNet call — if it didn't, this test process itself would be
-        // the one that crashes uncatchably, not just the assertions below that fail cleanly.
+        // The crash shape from the security review, written to a real file so this exercises
+        // validate_suite's full path (file read -> guard) exactly as an attacker-supplied path
+        // would. The guard must reject it from the raw text alone, strictly before any recursive
+        // parse. On YamlDotNet 16.3.0 a miss would overflow the native stack and end the process that
+        // parses it; on 18.1.2 the library throws instead, and a miss would show up as VFX-D-1102.
         //
         // Newline-separated brackets (one per line), not a single 40,000-char line: a newline in
         // flow context is whitespace, so this still nests 20,000 deep while keeping every line

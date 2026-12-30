@@ -218,72 +218,51 @@
     <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.15" NoWarn="NU1510" />
   </ItemGroup>
 
-  <!-- YamlDotNet 16.3.0 — exact-pinned, no wildcards. (JsonSchema.Net has its OWN, deliberately
+  <!-- YamlDotNet 18.1.2 — exact-pinned, no wildcards. (JsonSchema.Net has its OWN, deliberately
        different policy; it is stated in its own block below rather than sharing this header, because
        the two are pinned for opposite reasons and a shared header invited reading one policy as
        covering both.)
 
-       THE POLICY, which is what this comment exists to state: YamlDotNet tracks the version the
-       vouchfx ENGINE repo pins, because fleet consistency is a correctness property here.
-       validate_suite must parse YAML with the same library version a real `vouchfx` run does, or a
-       suite's verdict can diverge from the engine's on YAML scalar resolution alone — `yes`, `007`,
-       a sexagesimal-looking string. normalize_suite raises the stakes: its output is text a host is
-       invited to write over the author's file, so a resolution difference would be baked into the
-       file rather than merely reported.
+       THE POLICY: YamlDotNet tracks the version the vouchfx ENGINE repo pins, because fleet
+       consistency is a correctness property here. validate_suite must parse YAML with the same
+       library version a real `vouchfx` run does, or a suite's verdict can diverge from the engine's
+       on YAML scalar resolution alone — `yes`, `007`, a sexagesimal-looking string. normalize_suite
+       raises the stakes: its output is text a host is invited to write over the author's file, so a
+       resolution difference would be baked into the file rather than merely reported.
 
-       THE PROVENANCE, and a correction. An earlier version of this comment said the engine's pin
-       "cannot be verified from anything this repository contains", and dismissed the then-recorded
-       "engine pins 16.3.0, we pin 18.1.0" figure as a stale, uncheckable claim. That premise is
-       REFUTED, and the conclusion drawn from it was wrong three ways over. The figure was not stale
-       — it was correct, and the policy above was being violated for 46 days while this comment
-       explained the violation away. It was checkable against the engine repo, which ENGINE_PIN names
-       the exact commit of. And it is checkable WITHOUT a clone at all: vendored/composed-schema.v1.json
-       is a byte-exact, CI-drift-gated copy of the engine's own schema, and the engine's authors
-       document their YAML reader's behaviour in it BY VERSION ("with the pinned YamlDotNet 16.3.0
-       representation model, a YAML '~' scalar is read back as the LITERAL, ONE-CHARACTER TEXT '~'").
-       That is engine-authored text about the engine's own dependency, shipped inside this repo.
+       THE CURRENT EXCEPTION (2026-12-30), which is temporary. The engine at ENGINE_PIN (v1.4.0) uses
+       16.3.0. This project uses 18.1.2, because 16.3.0 is affected by GHSA-r5w3-c3gf-w53h (a
+       self-referencing collection used as a mapping key overflows the stack) and 18.1.2 is the first
+       patched version. NuGetAudit fails every restore on the affected version, and the advisory is
+       fixed here rather than suppressed.
+       THE EXCEPTION ENDS when ENGINE_PIN moves to an engine that carries 18.1.2 or later: from then on
+       match the engine again. EngineYamlDotNetPinParityTests holds this mechanically. It reads the
+       engine's version out of the vendored schema, whose authors document their YAML reader's
+       behaviour BY VERSION, requires every version named there to be older than 18.1.2, and fails with
+       instructions once the engine has caught up. Read that test before changing this pin; it also
+       records why it compares the FILE version (18.1.2.0) and not AssemblyName.Version, which is
+       major-only (18.0.0.0).
 
-       So this is no longer held by prose. EngineYamlDotNetPinParityTests reads that version out of
-       the vendored schema at run time and fails if the YamlDotNet this project loads is not among
-       the versions the engine's own schema names — the mechanical gate this policy lacked while it
-       was broken. Read that test before changing this pin; it also records why the check uses the
-       FILE version (16.3.0.0) rather than AssemblyName.Version, which is major-only (16.0.0.0) and
-       would not see a 16.3 -> 16.x drift at all.
+       WHAT THE EXCEPTION COSTS: some YAML values could be read differently here than by CLI 1.4.0.
+       A known library difference (measured 2026-12-30) is in unusual input: `- : x` fails in
+       YamlStream.Load on 16.3.0 and loads on 18.1.2. The conversion step refuses it on both.
+       Converting 155 documents (scalar forms, malformed input and this repository's own YAML) gave
+       identical output on both versions (2026-12-30), which is a sample and not proof.
 
-       Corrected and re-measured 2026-09-12 at ENGINE_PIN v1.0.0-rc.5 (cc5e8efa), three independent
-       ways, all agreeing on 16.3.0:
-         1. the engine's Directory.Packages.props at cc5e8efa — the pinned commit itself;
-         2. the same file at the engine's current main, so this is not an artefact of the pin lagging;
-         3. the YamlDotNet.dll physically bundled in the installed `vouchfx` 1.0.0-rc.5 tool,
-            FileVersion 16.3.0.0 — what a real run actually loads, which is what the policy is about.
-       This project now pins 16.3.0 and the policy is satisfied. Downgrading from 18.1.0 required no
-       source change: the only 18.x-new API named anywhere here, DeserializerBuilder.WithMaximumRecursion,
-       was referenced in a comment and never called. Note the qualifier — an earlier draft of this
-       paragraph said "WithMaximumRecursion" unqualified, which is measurably wrong: that method
-       EXISTS on 16.3.0's SerializerBuilder and StaticSerializerBuilder (verified by reflection over
-       the pinned assembly, 2026-09-12). It is only the DeserializerBuilder/StaticDeserializerBuilder
-       overloads that 18.x added. The serializer-side one is irrelevant here regardless, because the
-       one place this server emits YAML (SuiteNormalizer.Emit) writes through
-       YamlStream.Save(new Emitter(...)) and never constructs a SerializerBuilder.
+       MEASURED ON 18.1.2 (2026-12-30; details in YamlSafetyGuard's and SuiteNormalizer's remarks):
+         - depth: the library throws a catchable exception at about 100 levels of ordinary nesting, and
+           at about 50 as YamlSafetyGuard counts for an indentless sequence or a single-pair flow
+           mapping. On 16.3.0 it overflowed the native stack instead;
+         - alias expansion is still unbounded;
+         - a plain key of 1025 characters still makes the Scanner spin;
+         - comments are still lost on load and save.
 
-       SECURITY, checked rather than assumed, because moving BACKWARD two majors is exactly when an
-       advisory would matter: a forced fresh restore ("dotnet restore" with the force-evaluate flag,
-       so NuGetAudit genuinely re-evaluates instead of replaying a cached result, spelled out in prose
-       here because an XML comment cannot contain a double hyphen) then the -warnaserror build
-       is clean on 2026-09-12 — no NU1901-NU1904 at all. Audit was confirmed ACTIVE for that run
-       rather than presumed: the restore wrote enableAudit "true", auditLevel "low", auditMode
-       "direct" into project.assets.json, and YamlDotNet is a direct PackageReference, so a known
-       advisory at ANY severity would have failed the build rather than passed quietly. That
-       "direct" auditMode is dated-true: issue #79 later raised it to "all" (see NuGetAuditMode in
-       Directory.Build.props), so a re-run today audits YamlDotNet whether it is reached directly or
-       transitively — the point stands either way, since it was a direct reference at measurement time.
+       HISTORY: from the 18.1.0 bump until 2026-09-12 this project had drifted from the engine's 16.3.0
+       for 46 days, unnoticed, because the policy was only prose. That is why the parity test exists.
 
-       The procedure that caught this is the one to keep using: when advancing YamlDotNet, read the
-       engine repo's Directory.Packages.props AT THE PINNED COMMIT and match it; do not trust a
-       version written down here, including this paragraph. Note that the version is not inert —
-       YamlSafetyGuard's deep-nesting remarks record a behavioural difference measured between these
-       two versions (16.3.0 native-stack-overflows where 18.1.0 threw a catchable exception), so a
-       bump means re-running those measurements, not just the build. -->
+       When advancing YamlDotNet, read the engine repo's Directory.Packages.props AT THE PINNED COMMIT;
+       do not trust a version written down here. The version is not inert: a bump means re-running the
+       measurements above, not just the build. -->
   <!-- (JsonSchema.Net's own, separate policy follows.)
 
        JsonSchema.Net is deliberately NOT held to that policy — it is a validation-side dependency
@@ -297,7 +276,7 @@
        tests; a further bump means re-checking them, not just the build. -->
   <ItemGroup>
     <PackageReference Include="JsonSchema.Net" Version="9.7.0" />
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <!-- System.Text.Encoding.CodePages 10.0.15 — first-party Microsoft, exact-pinned (no wildcards).
@@ -314,7 +293,7 @@
 
        VERSION: bumped 8.0.0 -> 10.0.12 (Dependabot PR #120, reproduced here after the PR itself
        went red on a stale downstream lock file — see .github/dependabot.yml's header comment).
-       Unlike YamlDotNet below, nothing reads this package's version outside this project — the
+       Unlike YamlDotNet above, nothing reads this package's version outside this project — the
        engine process never touches it, so there is no fleet-parity claim to violate — and it now
        sits in the SAME dotnet/runtime release-train band this project already pins
        Microsoft.Extensions.Hosting/System.Diagnostics.DiagnosticSource/

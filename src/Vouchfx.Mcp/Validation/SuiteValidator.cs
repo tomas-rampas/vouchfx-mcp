@@ -309,9 +309,11 @@ public static class SuiteValidator
     public static SuiteAnalysis AnalyseYaml(
         string yamlText, ValidationLevel level, string? sourceName = null)
     {
-        // MUST run before any YamlDotNet call (see YamlSafetyGuard's remarks for the full threat
-        // model): a native StackOverflowException from deeply nested input cannot be caught by
-        // any try/catch, so the only fix is to never let YamlDotNet see text shaped like that.
+        // MUST run before any YamlDotNet call that builds an object graph (see YamlSafetyGuard's
+        // remarks for the full threat model). Alias expansion exhausts memory on every version, and
+        // whether deep nesting is a catchable exception (YamlDotNet 18.1.2) or a native stack
+        // overflow that no try/catch can handle (16.3.0) depends on the library version, so neither
+        // is left to the library.
         var safetyError = YamlSafetyGuard.Check(yamlText);
         if (safetyError is not null)
         {
