@@ -663,10 +663,10 @@ public class SuiteValidatorTests
     [Fact]
     public void ValidateYaml_DeeplyNestedFlowBrackets_ReturnsTooDeepWithoutCrashing()
     {
-        // The proven native-StackOverflowException shape from the security review. The guard
-        // must reject this from the raw text alone, strictly before YamlToJsonConverter (and so
-        // YamlDotNet) ever sees it — if it didn't, this test process itself would be the one that
-        // crashes, uncatchably, since a StackOverflowException cannot be handled by any try/catch.
+        // The crash shape from the security review. The guard must reject this from the raw text
+        // alone, strictly before YamlToJsonConverter ever sees it. On YamlDotNet 16.3.0 a miss would
+        // crash this test process with a stack overflow that no try/catch can handle; on 18.1.2 the
+        // library throws instead, and a miss would show up here as VFX-D-1102.
         //
         // Brackets are NEWLINE-SEPARATED (one per line), not a single 40,000-char line: a newline in
         // flow context is whitespace, so this still nests 20,000 deep, but no line exceeds the

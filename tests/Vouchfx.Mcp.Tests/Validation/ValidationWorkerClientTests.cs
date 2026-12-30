@@ -172,7 +172,8 @@ public class ValidationWorkerClientTests
     [Fact]
     public async Task ValidateAsync_DeeplyNestedFlowBracketFile_ReturnsTooDeepThroughTheWorkerWithoutHanging()
     {
-        // The proven native-StackOverflowException shape from the security review. The worker's
+        // The crash shape from the security review (a native stack overflow on YamlDotNet 16.3.0, a
+        // catchable exception on 18.1.2). The worker's
         // own YamlSafetyGuard (running the Scanner-based depth bound — safe against this proven
         // shape, see YamlSafetyGuard's remarks) must reject it well within the timeout, and this
         // call must return promptly either way: if the guard somehow failed to catch it, the

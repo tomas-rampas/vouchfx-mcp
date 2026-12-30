@@ -84,12 +84,12 @@ v1.4.0 18f5a1cdfc8c1f10a963bc7c7527a20808bbf289
 #      Directory.Packages.props at that SHA and match YamlDotNet exactly (the csproj policy —
 #      fleet consistency on YAML scalar resolution is a correctness property). Added 2026-09-12
 #      after the 18.1.0 divergence below survived 46 days because the check hung off "when
-#      advancing YamlDotNet" — a trigger nobody hits on a pin bump. A guard test also asserts the
-#      loaded library's version is AMONG the versions the vendored schema itself names — membership,
-#      not equality: the schema names two versions, one of them stale engine prose, so a strict
-#      equality would fail against a correct pin. A downgrade to the stale named version is caught
-#      by the companion test's exact-version literal, not by the membership check; both assertions
-#      are needed and EngineYamlDotNetPinParityTests documents why.
+#      advancing YamlDotNet" — a trigger nobody hits on a pin bump.
+#      TEMPORARY EXCEPTION since 2026-12-30: this repo loads YamlDotNet 18.1.2 while the engine
+#      pinned above (v1.4.0) uses 16.3.0, because 16.3.0 is affected by GHSA-r5w3-c3gf-w53h. The
+#      next pin move to an engine with 18.1.2 or later ENDS the exception: match the engine again and
+#      restore the match-the-engine test. EngineYamlDotNetPinParityTests fails at that point and
+#      says what to change.
 #   4. Run the graceful-teardown LIVE DRILL against the newly-pinned CLI and
 #      CONFIRM IT PASSES before proceeding (see docs/validation/graceful-teardown-drill.md
 #      for the exact procedure). This is MANDATORY: the MCP's GracefulShutdownGrace (35s)

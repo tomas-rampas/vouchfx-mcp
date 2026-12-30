@@ -28,14 +28,12 @@ namespace Vouchfx.Mcp.Normalization;
 /// CAPABILITY gap below is unconditional and is what the opt-in default answers, while the flag is
 /// per-document and reports whether THIS suite actually had comments to lose — measured by
 /// <see cref="ContainsComment"/>, not assumed from the fact that text was produced. The
-/// story required this be evaluated on the PINNED YamlDotNet (16.3.0 — fleet-pinned to the engine's;
-/// not bumpable here) rather than assumed. It was, by probe, and outcome (a) was rejected on three
-/// measured findings. The decision was first taken against 16.3.0, re-probed on 18.1.0 while this
-/// project briefly pinned that, and RE-CONFIRMED on 16.3.0 when the pin was returned to the engine's
-/// (2026-09-12): loading a document carrying a leading and an inline comment through
-/// <c>YamlStream</c> and saving it back emits neither comment, on both versions. Findings 2 and 3
-/// below were measured on the original probe and describe a comment-preserving builder that was
-/// never built; they were NOT re-probed at the downgrade, because nothing downstream of them ships.
+/// story required this be evaluated on the pinned YamlDotNet rather than assumed. It was, by probe, and
+/// outcome (a) was rejected on three measured findings. The decision was first taken on 16.3.0 and
+/// re-confirmed on 18.1.0, on 16.3.0 again (2026-09-12) and on 18.1.2, the version loaded now
+/// (2026-12-30): loading a document carrying a leading and an inline comment through
+/// <c>YamlStream</c> and saving it back emits neither comment. The three findings below were re-probed
+/// on 18.1.2 on the same day, and all three still hold.
 /// </para>
 /// <list type="number">
 /// <item><description><b>The only structural DOM YamlDotNet ships cannot carry comments at all.</b>
@@ -139,8 +137,11 @@ namespace Vouchfx.Mcp.Normalization;
 /// stricter: it is exactly blind to the two things this type deliberately changes and sensitive to
 /// everything it must not. Measured on the pinned library — mapping ORDER is not part of it (a
 /// reordered mapping compares equal), scalar STYLE is not part of it (a re-quoted scalar compares
-/// equal), while a changed scalar value, a dropped key, an expanded alias, or a changed TAG all
-/// break it. The corpus test applies a strictly stronger comparison than this gate does, for the
+/// equal), and neither is whether a node was written out or reached through an ALIAS (a document with an
+/// alias compares equal to the same document with the alias expanded; an earlier version of this remark
+/// said the opposite). A changed scalar value, a dropped key, or a changed TAG all
+/// break it. All re-measured on 18.1.2 (2026-12-30). The corpus test applies a strictly stronger
+/// comparison than this gate does, for the
 /// separate purpose of catching a quoted↔plain retype that would be meaning-preserving here but is
 /// not a change this type is allowed to make.
 /// </para>
@@ -171,6 +172,11 @@ namespace Vouchfx.Mcp.Normalization;
 /// <item><description>2.0 MB (at <see cref="YamlSafetyGuard.MaxSuiteSizeBytes"/>, the cap) —
 /// 6.5 s, 7.0 s (slowest of three normalize runs 7.24 s).</description></item>
 /// </list>
+/// These figures were taken on YamlDotNet 16.3.0. On 2026-12-30 a different 2 MB suite (12 328 steps), on
+/// one developer host, took 14.0-15.8 s to validate and 17.6-18.7 s with normalization on 18.1.2, against
+/// 15.0-15.9 s and 18.1-21.9 s on 16.3.0. The library move did not make this slower, but that suite did
+/// not fit the 10 s budget on that host with either version, so read the margin below as a property of
+/// the host and suite it was measured on.
 /// So <b>normalization is a ~0.5 s / ~10% surcharge, not the tipping point</b>: a worst-case suite
 /// AT the cap completes BOTH the validate pass and the slower normalize path within
 /// <c>ValidationWorkerClient.DefaultTimeout</c> (10 s), ~3 s under the budget. The 2 MB cap
@@ -267,17 +273,16 @@ internal static class SuiteNormalizer
     /// version-specific, so it is scoped here rather than asserted in general.
     /// </para>
     /// <para>
-    /// On the pinned YamlDotNet 16.3.0 they are bounded by DEPTH ALONE, and not by any exception.
-    /// An earlier revision of this remark said both were "bounded by that library's recursion limit,
-    /// which raises <see cref="YamlException"/> rather than overflowing the stack"; that was measured
-    /// on 2026-09-12 and is wrong on this pin. Probed one depth per child process on a nested-flow
-    /// document: <c>YamlStream.Load</c>, the load+emit round-trip, and <c>YamlNode.Equals</c> all
-    /// complete normally at depth 3800 and all die of an UNCATCHABLE native stack overflow at 3900,
-    /// raising nothing at any depth in between. The <c>catch (YamlException)</c> below is therefore
-    /// real but narrower than that sentence implied — it catches malformed-emission and parse
-    /// failures, NOT a depth blow-up, because a depth blow-up never becomes an exception here.
-    /// <see cref="Vouchfx.Mcp.Validation.YamlSafetyGuard.MaxNestingDepth"/> (64) is what actually
-    /// keeps this path away from that cliff, at roughly 59x margin, and it runs before any of this.
+    /// On YamlDotNet 18.1.2 the library limits its own depth: <c>YamlStream.Load</c>, which the emit and
+    /// the comparison both need first, throws <see cref="InvalidOperationException"/> at 100 levels
+    /// (measured 2026-12-30, one depth per child process). The <c>catch (YamlException)</c> below does
+    /// NOT cover that type. It does not need to on the production path: <c>SuiteValidator.NormaliseYaml</c>
+    /// calls in only after the converter has succeeded, and the converter refuses at 50 real levels, half
+    /// of that limit. On top of that, <see cref="YamlLineResolver.TryParseYamlRoot"/> turns any exception
+    /// from a load into <see langword="null"/>. That the emit and the comparison cannot reach the limit
+    /// is therefore inferred from the call order, and consistent with a sweep of 24 nesting shapes
+    /// through the real worker with <c>--normalize</c>, in which every run exited 0. On 16.3.0 there was
+    /// no such limit: the same calls overflowed the native stack somewhere above depth 3000.
     /// </para>
     /// <para>
     /// In production a self-referential document never gets this far anyway:
@@ -334,12 +339,11 @@ internal static class SuiteNormalizer
         catch (YamlException)
         {
             // The emitter refusing a graph it cannot render, or the re-parse of its own output
-            // failing. NOT a depth blow-up: measured on the pinned 16.3.0, the emit and comparison
-            // paths native-stack-overflow at ~3900 rather than raising anything, so depth is held by
-            // YamlSafetyGuard's cap upstream and never arrives here as an exception (see this
-            // method's remarks). Either way the canonical text is not available and saying so is the
-            // whole point of the gate — this method's never-throws contract is what
-            // SuiteValidator.NormaliseYaml relies on.
+            // failing. NOT a depth blow-up: on YamlDotNet 18.1.2 the representation model reports
+            // that as InvalidOperationException, which this does not catch, and the converter has
+            // already refused such a document upstream (see this method's remarks). Either way the
+            // canonical text is not available and saying so is the whole point of the gate — this
+            // method's never-throws contract is what SuiteValidator.NormaliseYaml relies on.
             refusedReason = SuiteNormalization.CanonicalTextDidNotReParse;
             return null;
         }
@@ -362,13 +366,13 @@ internal static class SuiteNormalizer
     /// (a plain scalar with no preceding space), <c>https://x.test/p#frag</c> (a URL fragment — the
     /// one most likely to appear in an <c>http.rest</c> target), <c>[a#b]</c> inside a flow
     /// collection, and a <c>#</c> line inside a block scalar, which is CONTENT and survives
-    /// normalization intact. All measured 2026-09-13 on the pinned YamlDotNet 16.3.0 to yield no
+    /// normalization intact. All measured on YamlDotNet 16.3.0 (2026-09-13) and 18.1.2 (2026-12-30) to yield no
     /// <c>Comment</c> token; a string scan for <c>'#'</c> would call every one of them a comment and
     /// re-introduce the false positive this change exists to remove, pointing the other way.
     /// </para>
     /// <para>
     /// <b>What <c>skipComments: false</c> changes, MEASURED against the default rather than argued
-    /// from.</b> Probed 2026-09-13 on one developer host (Release, pinned YamlDotNet 16.3.0) by
+    /// from.</b> Probed 2026-09-13 on one developer host (Release, YamlDotNet 16.3.0) by
     /// driving BOTH scanner configurations over this repository's own adversarial corpus shapes —
     /// the three 2000-deep documents <see cref="YamlSafetyGuard"/>'s remarks name (nested flow
     /// brackets, block indentation, compact dash-chains), a document at
@@ -391,16 +395,20 @@ internal static class SuiteNormalizer
     /// that shape — is what keeps it away from here, exactly as it does for the guard's own
     /// scan.</description></item>
     /// </list>
+    /// Repeated on 18.1.2 (2026-12-30) with the same result: the same token count both ways for the three
+    /// 2000-deep shapes and for depth 64, the commented suite differing only by its <c>Comment</c>
+    /// tokens, no exception, and a 2 KB key still running in both configurations when killed at 15 s.
     /// </para>
     /// <para>
-    /// <b>Cost.</b> On one developer host (Release, pinned 16.3.0, 2026-09-13), a worst-case uniform
+    /// <b>Cost.</b> On one developer host (Release, YamlDotNet 16.3.0, 2026-09-13), a worst-case uniform
     /// 2 MB suite AT <see cref="YamlSafetyGuard.MaxSuiteSizeBytes"/>, comment-FREE so nothing can
     /// early-exit, scans in <b>75-77 ms</b> against <b>74-77 ms</b> for the guard's own depth scan
     /// over the identical text (three runs each). Roughly 1% of the ~7.0 s that suite's normalize
     /// path already spends inside <see cref="ValidationWorkerClient.DefaultTimeout"/>'s 10 s budget,
     /// and the FIRST comment returns immediately (the same suite with a leading comment: 0 ms), so
     /// the full scan is the worst case rather than the usual one. Like every timing in this file
-    /// these are one host's numbers, not a bound to tune against.
+    /// these are one host's numbers, not a bound to tune against. On 18.1.2 (2026-12-30, another
+    /// comment-free 2 MB suite) both configurations took 42-49 ms once warm.
     /// </para>
     /// <para>
     /// <b>Why the Scanner is safe on this text where a parse would not be.</b> It is the flat

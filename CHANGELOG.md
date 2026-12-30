@@ -22,6 +22,19 @@ Public availability requires a published GitHub Release and the package's availa
   `JsonPointer.Net` 7.1.0 and `Json.More.Net` 3.1.0 (from 7.0.4 and 3.0.1). The 11.0.0 releases of the
   four .NET packages are not taken: on `net10.0` they would add 33 assemblies to the tool, so
   Dependabot now skips their major updates.
+- Document the nesting limits, which have not changed. The cap stays at 64 levels. It is below the YAML
+  library's own limit for ordinary nesting (100) and above it for an indentless sequence or a
+  single-pair flow mapping (50 as the cap counts), where the suite is refused with `VFX-D-1102` instead
+  of `VFX-D-1104`. Conversion to JSON already refuses at 50 real levels, so 64 is not a usable depth.
+
+### Security
+
+- Update `YamlDotNet` to 18.1.2 (from 16.3.0), which fixes
+  [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). This is newer than the 16.3.0
+  in the pinned engine 1.4.0, so `validate_suite` and `normalize_suite` could read some YAML values
+  differently from CLI 1.4.0. No such value is known; 155 sample documents converted identically on both
+  versions. The difference ends when the server pins an engine that carries 18.1.2 or later. Some
+  `VFX-D-1102` messages for deeply nested suites have new text; the code is the same.
 
 ## [1.4.0](https://github.com/tomas-rampas/vouchfx-mcp/releases/tag/v1.4.0) — 2026-11-21
 

@@ -49,16 +49,16 @@ public class YamlSafetyGuardTests
         Assert.Null(YamlSafetyGuard.CheckSize(atLimit));
     }
 
-    // ── B1: deep nesting (proven native StackOverflowException vector) ────────────────────────
+    // ── B1: deep nesting (a native stack overflow on YamlDotNet 16.3.0) ───────────────────────
 
     [Fact]
     public void CheckNestingDepth_20000NestedFlowBrackets_ReturnsTooDeep_WithoutTouchingYamlDotNet()
     {
-        // The proven crash shape from the security review: ~20,000 nested flow brackets
-        // native-stack-overflows YamlDotNet's scanner before its own recursion guard can fire.
-        // This guard must reject it from the raw text alone — it never constructs a YamlStream,
-        // a Deserializer, or anything else from YamlDotNet, so there is nothing here that could
-        // reproduce that crash even if this test's premise were wrong.
+        // The crash shape from the security review: ~20,000 nested flow brackets overflowed the
+        // native stack in YamlDotNet 16.3.0's parser. On 18.1.2 the parser throws a catchable
+        // exception instead (measured 2026-12-30). Either way this guard must reject the text before
+        // any parse: it runs only YamlDotNet's flat Scanner, never a YamlStream or a Deserializer, so
+        // nothing here could reproduce that crash.
         var deeplyNested = new string('[', 20_000) + new string(']', 20_000);
 
         var error = YamlSafetyGuard.CheckNestingDepth(deeplyNested);
