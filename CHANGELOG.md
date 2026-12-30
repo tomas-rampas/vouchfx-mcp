@@ -34,9 +34,10 @@ Public availability requires a published GitHub Release and the package's availa
   [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). This is newer than the 16.3.0
   in the pinned engine 1.4.0, so `validate_suite` and `normalize_suite` could read some YAML values
   differently from CLI 1.4.0. The two library versions are known to differ on unusual input, such as an
-  empty key in a block sequence item (`- : x`); 155 sample documents converted identically, which is a
-  sample and not proof. The difference ends when the server pins an engine that carries 18.1.2 or
-  later. Some `VFX-D-1102` messages for deeply nested suites have new text; the code is the same.
+  empty key in a block sequence item (`- : x`), which this server refuses with either version; 155
+  sample documents converted identically, which is a sample and not proof. The difference ends when the
+  server pins an engine that carries 18.1.2 or later. Some `VFX-D-1102` messages for deeply nested
+  suites have new text; the code is the same.
 
 ## [1.4.0](https://github.com/tomas-rampas/vouchfx-mcp/releases/tag/v1.4.0) — 2026-11-21
 

@@ -244,11 +244,10 @@
        major-only (18.0.0.0).
 
        WHAT THE EXCEPTION COSTS: some YAML values could be read differently here than by CLI 1.4.0.
-       Known library differences (measured 2026-12-30) are in unusual input: `- : x` fails in
-       YamlStream.Load on 16.3.0 and loads on 18.1.2, and a `>+` block scalar that ends in a line of
-       spaces without a final newline keeps those spaces only on 18.1.2. Converting 155 documents
-       (scalar forms, malformed input and this repository's own YAML) gave identical output on both
-       versions (2026-12-30), which is a sample and not proof.
+       A known library difference (measured 2026-12-30) is in unusual input: `- : x` fails in
+       YamlStream.Load on 16.3.0 and loads on 18.1.2. The conversion step refuses it on both.
+       Converting 155 documents (scalar forms, malformed input and this repository's own YAML) gave
+       identical output on both versions (2026-12-30), which is a sample and not proof.
 
        MEASURED ON 18.1.2 (2026-12-30; details in YamlSafetyGuard's and SuiteNormalizer's remarks):
          - depth: the library throws a catchable exception at about 100 levels of ordinary nesting, and

@@ -207,8 +207,9 @@ to refresh it — see `vendored/README.md`). Offline-capable: does not require t
   limit as well: 100 levels around a value for ordinary nesting (101 when the innermost collection is
   empty). An indentless sequence (`k:` followed by `- k:` in the same column) and a single-pair flow
   mapping (`[a: [a: x]]`) use two real levels for each one the cap counts, so for them the library's
-  limit is reached at about 50 as the cap counts, and conversion refuses at about 25. Up to 64 as the
-  cap counts, those suites are also refused with `VFX-D-1102`; above 64 the result is `VFX-D-1104`.
+  limit is reached at about 50 as the cap counts, and conversion refuses at about 25. From there up to
+  64 as the cap counts, those suites are refused with `VFX-D-1102`; above 64 the result is
+  `VFX-D-1104`.
 
 - **Semantic codes** in `semanticDiagnostics[].code` — findings that require the step-type vocabulary,
   not just the JSON Schema's shape. All are `VFX-D-…` diagnostics (returned on a successful call). Severity
@@ -304,7 +305,7 @@ Normalization is **opt-in**: the `normalize` parameter defaults to false because
 
 **Comments discarded.** The YAML library this server is pinned to (`YamlDotNet` 18.1.2) cannot carry comment events through re-serialisation — the stream loader does not consume them, and the emitter corrupts documents on inline comments (a mapping value can be swallowed into a comment). Comment-to-node association is guesswork under reordering. This server evaluated comment-preserving normalization against the pinned library, found it failed, and chose the honest default: normalization drops all `#` comments. **Do not set `normalize: true` without the user's explicit agreement on a commented suite**, and diff before writing the result to disk.
 
-**YAML library version.** This server uses `YamlDotNet` 18.1.2, which is newer than the 16.3.0 in the pinned engine 1.4.0. The reason is the security advisory [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h), which affects 16.3.0. `validate_suite` and `normalize_suite` could therefore read some YAML values differently from CLI 1.4.0. The two library versions are known to differ on unusual input, such as an empty key in a block sequence item (`- : x`), or a block scalar with `>+` that ends in a line of spaces without a final newline. 155 sample documents converted identically on both versions, but that is a sample and not proof. The two versions will match again when the server moves to an engine release that carries 18.1.2 or later.
+**YAML library version.** This server uses `YamlDotNet` 18.1.2, which is newer than the 16.3.0 in the pinned engine 1.4.0. The reason is the security advisory [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h), which affects 16.3.0. `validate_suite` and `normalize_suite` could therefore read some YAML values differently from CLI 1.4.0. The two library versions are known to differ on unusual input, such as an empty key in a block sequence item (`- : x`), which this server refuses with either version. 155 sample documents converted identically on both versions, but that is a sample and not proof. The two versions will match again when the server moves to an engine release that carries 18.1.2 or later.
 
 **Canonical form.**
 

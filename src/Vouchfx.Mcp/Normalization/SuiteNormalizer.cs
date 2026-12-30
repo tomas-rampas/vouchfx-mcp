@@ -29,8 +29,8 @@ namespace Vouchfx.Mcp.Normalization;
 /// per-document and reports whether THIS suite actually had comments to lose — measured by
 /// <see cref="ContainsComment"/>, not assumed from the fact that text was produced. The
 /// story required this be evaluated on the pinned YamlDotNet rather than assumed. It was, by probe, and
-/// outcome (a) was rejected on three measured findings. The decision was first taken on 16.3.0 and
-/// re-confirmed on 18.1.0, on 16.3.0 again (2026-09-12) and on 18.1.2, the version loaded now
+/// outcome (a) was rejected on three measured findings. The decision was first taken on 18.1.0
+/// (2026-09-04) and re-confirmed on 16.3.0 (2026-09-12) and on 18.1.2, the version loaded now
 /// (2026-12-30): loading a document carrying a leading and an inline comment through
 /// <c>YamlStream</c> and saving it back emits neither comment. The three findings below were re-probed
 /// on 18.1.2 on the same day, and all three still hold.

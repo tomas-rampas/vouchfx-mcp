@@ -65,9 +65,10 @@ namespace Vouchfx.Mcp.Validation;
 /// each gave exit 0 every time.
 /// </para>
 /// <para>
-/// <b>History.</b> On 18.1.0 the library threw at depth 131. On 16.3.0 (2026-09-12 to 2026-12-30) it
-/// had no limit, and this cap was the only barrier against the crash. On 18.1.2 the limit is back, at
-/// about 100. The cap did not change through any of this.
+/// <b>History.</b> On 18.1.0 the deserializer threw at about 130 levels, and <c>YamlStream.Load</c> had
+/// no limit up to the 400 levels tried. On 16.3.0 (2026-09-12 to 2026-12-30) neither had a limit, and
+/// this cap was the only barrier against the crash. On 18.1.2 the limit is back, at about 100. The cap
+/// did not change through any of this.
 /// </para>
 /// </description></item>
 /// <item><description>
@@ -258,8 +259,9 @@ public static class YamlSafetyGuard
     /// altering the value. Verified by round-trip probe on 18.1.0 and 16.3.0, and again on 18.1.2
     /// (2026-12-30): a 650-char opaque token split this way across
     /// multiple lines re-parses byte-for-byte identical for every chunk size (60/100/200) and indent
-    /// (2/4) tried, whereas the same token in a <c>&gt;</c> or <c>|</c> block scalar comes back 657
-    /// characters — seven inserted spaces/newlines.</description></item>
+    /// (2/4) tried, whereas the same token in a <c>&gt;</c> or <c>|</c> block scalar comes back 654 to
+    /// 661 characters, depending on the chunk size, because of the inserted
+    /// spaces/newlines.</description></item>
     /// </list>
     /// </para>
     /// </remarks>

@@ -65,8 +65,8 @@ public class EngineYamlDotNetPinParityTests
 {
     /// <summary>
     /// Every distinct <c>YamlDotNet &lt;x.y.z&gt;</c> version the vendored composed schema names, as
-    /// measured 2026-09-12 at ENGINE_PIN v1.0.0-rc.5 (cc5e8efa). See this type's remarks for why the
-    /// set has two members rather than one, and why that is the engine's staleness rather than ours.
+    /// measured 2026-12-30 at ENGINE_PIN v1.4.0. See this type's remarks for why the set has two
+    /// members rather than one, and why that is the engine's staleness rather than ours.
     /// </summary>
     private static readonly string[] ExpectedVersionsNamedBySchema = ["15.1.6", "16.3.0"];
 
