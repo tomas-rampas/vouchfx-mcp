@@ -132,6 +132,7 @@ public class McpServerSkeletonTests
         Assert.DoesNotContain("essentially only through transient host load", description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("can still exceed", description, StringComparison.Ordinal);
         Assert.Contains("can time out", description, StringComparison.Ordinal);
+        Assert.Contains("well under the cap", description, StringComparison.Ordinal);
         Assert.Contains("VFX-E-1150", description, StringComparison.Ordinal);
         Assert.Contains("slower host", description, StringComparison.Ordinal);
         Assert.Contains("one reference host", description, StringComparison.Ordinal);
