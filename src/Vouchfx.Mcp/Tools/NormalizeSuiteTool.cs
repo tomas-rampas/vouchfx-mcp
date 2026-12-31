@@ -101,8 +101,8 @@ internal static class NormalizeSuiteTool
         "PRACTICAL CEILING: the 2 MB input cap limits size, not validation time, so a suite under " +
         "the cap can still exceed the validation worker's 10-second budget. On one reference host, " +
         "a uniform suite at the cap validated in about 6.5 seconds, or about 7 with normalization. " +
-        "A slower host can time out on a suite near the cap and return VFX-E-1150. If a retry times " +
-        "out too, split the suite into smaller files. A file over the cap is rejected before " +
+        "A slower host can time out on a suite well under the cap and return VFX-E-1150. If a retry " +
+        "times out too, split the suite into smaller files. A file over the cap is rejected before " +
         "validation runs.";
 
     /// <param name="workspace">

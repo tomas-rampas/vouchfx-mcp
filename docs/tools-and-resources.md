@@ -319,7 +319,7 @@ Normalization is **opt-in**: the `normalize` parameter defaults to false because
 
 **The canonical text is proved before it is returned.** After rendering it, the server parses it back and compares the result with an untouched parse of your input; if it does not re-parse, or re-parses to a different document, you get `normalizedYaml: null` and a `normalizationRefused` reason instead of text. There is one known shape that triggers this — an alias used as a mapping **key** (`*anchor : value`), which YamlDotNet's emitter writes as `*anchor:` and cannot read back. A refusal says nothing about your suite: the validation result is complete and unaffected. **Never write a file from a response whose `normalizationRefused` is non-null** — there is nothing to write.
 
-**Practical ceiling.** The 2 MB input cap limits size, not validation time. A suite under the cap can still exceed the validation worker's 10-second budget, because the time depends on the host. These figures were measured on one reference host, at `level: "full"`, over uniform `http.rest` suites:
+**Practical ceiling.** The 2 MB input cap limits size, not validation time. A suite under the cap can still exceed the validation worker's 10-second budget, because the time depends on the host. These figures are medians measured on one reference host with YamlDotNet 18.1.0, at `level: "full"`, over uniform `http.rest` suites:
 
 | Suite size | Validate | Validate and normalize |
 | --- | --- | --- |
@@ -328,7 +328,7 @@ Normalization is **opt-in**: the `normalize` parameter defaults to false because
 | 1.5 MB | ~5.2 s | ~5.7 s |
 | 2.0 MB (cap) | ~6.5 s | ~7.0 s |
 
-A slower host can time out on a suite near the cap and return `VFX-E-1150`. If a retry times out too, split the suite into smaller `.e2e.yaml` files. Heavy host load, or legal YAML that is unusually slow to parse, can also cause the timeout. The timeout is deliberately not relaxed for this tool: it exists to bound uninterruptible parser spins.
+A slower host can time out on a suite well under the cap and return `VFX-E-1150`: on a second host, a 1 MB suite sometimes did. If a retry times out too, split the suite into smaller `.e2e.yaml` files, and split again if a part still times out. Heavy host load, or legal YAML that is unusually slow to parse, can also cause the timeout. The timeout is deliberately not relaxed for this tool: it exists to bound uninterruptible parser spins.
 
 **Always validates at `ValidationLevel.Full`.** There is no `level` argument. A caller could otherwise ask for schema-only validation and receive canonical text for a suite whose embedded AWS key the semantic pass never looked for — silently turning off the `VFX-D-1207` secret-literal check on the one result a host is invited to write back to disk. That gate is structural here, not a rule to remember: the diagnostic appears because the full pass ran, and nothing in this tool can arrange for it not to. Every result carries the full validation outcome (valid, errors, semanticDiagnostics, semanticDiagnosticsTruncated, summary, level) and carries the same meanings documented in `validate_suite`.
 

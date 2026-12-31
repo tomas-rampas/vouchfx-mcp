@@ -129,6 +129,9 @@ public class McpServerSkeletonTests
         var description = Assert.Single(tools, t => t.Name == "normalize_suite").Description;
 
         Assert.DoesNotContain("expected to complete", description, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("essentially only through transient host load", description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("can still exceed", description, StringComparison.Ordinal);
+        Assert.Contains("can time out", description, StringComparison.Ordinal);
         Assert.Contains("VFX-E-1150", description, StringComparison.Ordinal);
         Assert.Contains("slower host", description, StringComparison.Ordinal);
         Assert.Contains("one reference host", description, StringComparison.Ordinal);
