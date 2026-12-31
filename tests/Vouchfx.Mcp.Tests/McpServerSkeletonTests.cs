@@ -114,6 +114,28 @@ public class McpServerSkeletonTests
         Assert.Empty(consoleOut.Writer.ToString());
     }
 
+    /// <summary>
+    /// The size cap does not bound validation time, so the description a caller reads must say that a
+    /// suite under the cap can time out, where its figures come from, and what to do about it.
+    /// </summary>
+    [Fact]
+    public async Task NormalizeSuite_Description_SaysASuiteUnderTheSizeCapCanTimeOut()
+    {
+        using var consoleOut = new ConsoleOutCapture();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        await using var harness = await McpTestHarness.StartAsync(cts.Token);
+
+        var tools = await harness.Client.ListToolsAsync(cancellationToken: cts.Token);
+        var description = Assert.Single(tools, t => t.Name == "normalize_suite").Description;
+
+        Assert.DoesNotContain("expected to complete", description, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("VFX-E-1150", description, StringComparison.Ordinal);
+        Assert.Contains("slower host", description, StringComparison.Ordinal);
+        Assert.Contains("one reference host", description, StringComparison.Ordinal);
+        Assert.Contains("split the suite", description, StringComparison.Ordinal);
+        Assert.Empty(consoleOut.Writer.ToString());
+    }
+
     [Fact]
     public async Task ValidateSuite_Schema_HasOptionalPathYamlAndLevel()
     {
