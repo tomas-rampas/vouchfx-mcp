@@ -98,12 +98,12 @@ internal static class NormalizeSuiteTool
         "does not name exactly one suite, the file is missing or unreadable, the path is a network " +
         "location, or the isolated validation worker timed out or failed) returns a tool error " +
         "carrying a single VFX-E-#### error object instead. It never throws for either case. " +
-        "PRACTICAL CEILING: the 2 MB input cap is set WITHIN the validation worker's 10-second " +
-        "budget, so an admitted suite is expected to complete. Measured on one developer host, a " +
-        "worst-case uniform suite at the 2 MB cap validates in about 6.5 seconds and 7 with " +
-        "normalization (which adds roughly 10%) — about 3 seconds under the budget. A larger file is " +
-        "rejected by the cap before it ever runs, so VFX-E-1150 (worker timeout) is now reachable " +
-        "essentially only through transient host load, not suite size.";
+        "PRACTICAL CEILING: the 2 MB input cap limits size, not validation time, so a suite under " +
+        "the cap can still exceed the validation worker's 10-second budget. On one reference host, " +
+        "a uniform suite at the cap validated in about 6.5 seconds, or about 7 with normalization. " +
+        "A slower host can time out on a suite well under the cap and return VFX-E-1150. If a retry " +
+        "times out too, split the suite into smaller files. A file over the cap is rejected before " +
+        "validation runs.";
 
     /// <param name="workspace">
     /// The workspace resolved at server start (US-S3-08), or <see langword="null"/> when the host

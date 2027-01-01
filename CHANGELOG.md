@@ -27,6 +27,11 @@ Public availability requires a published GitHub Release and the package's availa
   single-pair flow mapping (about 50 as the cap counts), where a suite up to the cap is refused with
   `VFX-D-1102` instead of `VFX-D-1104`. Conversion to JSON already refuses at about 50 real levels, so
   64 is not a usable depth.
+- Correct the `normalize_suite` description, its reference section and the `VFX-E-1150` page: a suite
+  under the 2 MB cap isn't guaranteed to validate within 10 seconds. The published timings come from one
+  host, and a slower host can time out on a suite well under the cap: in a later measurement, a 1 MB
+  suite sometimes did, and did every time with normalization. The remedy is to split the suite, and to
+  split again if a part still times out. Both limits are unchanged.
 
 ### Security
 
